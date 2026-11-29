@@ -99,7 +99,7 @@ def _build_album(source_url, data, playlist_id, warnings):
             "number": len(tracks) + 1,
             "name": entry.get("title") or "",
             "url": url,
-            "duration": entry.get("duration") or "",
+            "duration": entry.get("duration") or entry.get("length") or "",
         })
     artists = data.get("artists") or ([data["author"]] if data.get("author") else [])
     return {
@@ -113,22 +113,78 @@ def _build_album(source_url, data, playlist_id, warnings):
     }
 
 
-def fetch_album(client, url, warnings):
-    """Look one link up on YouTube Music. Raises ValueError for links that are not albums/playlists."""
-    kind = parse_album_url(url)
-    if kind is None:
+def _album_from_album_page(client, url, playlist_id, warnings):
+    """The normal route: playlist id -> album id -> full album details (cover, year, track list)."""
+    browse_id = client.get_album_browse_id(playlist_id)
+    if not browse_id:
+        raise LookupError("no album id was found for this playlist")
+    return _build_album(url, client.get_album(browse_id), playlist_id, warnings)
+
+
+def _album_from_play_queue(client, url, playlist_id, warnings):
+    """What YouTube Music queues when the album is played: works when the album page cannot be read."""
+    tracks = client.get_watch_playlist(playlistId=playlist_id, limit=200).get("tracks") or []
+    if not tracks:
+        raise LookupError("the play queue is empty")
+    first = tracks[0]
+    names = []
+    for entry in tracks:
+        for artist in entry.get("artists") or []:
+            if artist.get("name") and artist["name"] not in names:
+                names.append(artist["name"])
+    data = {
+        "title": (first.get("album") or {}).get("name") or first.get("title") or "",
+        "artists": [{"name": name} for name in names[:4]],
+        "thumbnails": first.get("thumbnail") or first.get("thumbnails"),
+        "tracks": tracks,
+    }
+    return _build_album(url, data, playlist_id, warnings)
+
+
+def _album_from_playlist(client, url, playlist_id, warnings):
+    return _build_album(url, client.get_playlist(playlist_id, limit=None), playlist_id, warnings)
+
+
+def _album_from_browse_id(client, url, browse_id, warnings):
+    data = client.get_album(browse_id)
+    return _build_album(url, data, data.get("audioPlaylistId"), warnings)
+
+
+def _attempts(client, url, warnings):
+    """The ways to look a link up, best first, as (name, function) pairs."""
+    parsed = parse_album_url(url)
+    if parsed is None:
         raise ValueError("not a YouTube Music album or playlist link")
-    kind, identifier = kind
+    kind, identifier = parsed
     if kind == "browse":
-        data = client.get_album(identifier)
-        return _build_album(url, data, data.get("audioPlaylistId"), warnings)
+        return [("album", lambda: _album_from_browse_id(client, url, identifier, warnings))]
+    steps = []
     if identifier.startswith(ALBUM_PLAYLIST_PREFIX):
-        browse_id = client.get_album_browse_id(identifier)
-        if browse_id:
-            return _build_album(url, client.get_album(browse_id), identifier, warnings)
-    # A regular playlist (or an album id that could not be converted): list it like an album.
-    data = client.get_playlist(identifier, limit=None)
-    return _build_album(url, data, identifier, warnings)
+        steps.append(("album page", lambda: _album_from_album_page(client, url, identifier, warnings)))
+        steps.append(("play queue", lambda: _album_from_play_queue(client, url, identifier, warnings)))
+    steps.append(("playlist", lambda: _album_from_playlist(client, url, identifier, warnings)))
+    return steps
+
+
+def fetch_album(client, url, warnings):
+    """Look one link up on YouTube Music, trying each route until one returns tracks.
+
+    Raises ValueError for links that are not albums/playlists, and RuntimeError (saying what each route
+    failed with) when none worked.
+    """
+    failures = []
+    for name, attempt in _attempts(client, url, warnings):
+        try:
+            album = attempt()
+        except Exception as error:
+            failures.append(f"{name}: {type(error).__name__}: {error}")
+            continue
+        if album["tracks"]:
+            if failures:
+                warnings.append(f"'{album['name']}' came from the {name} route after: " + "; ".join(failures))
+            return album
+        failures.append(f"{name}: no tracks returned")
+    raise RuntimeError("; ".join(failures))
 
 
 def _load_cache():
@@ -152,15 +208,18 @@ def scan_album_shelf(path, client=None, language=None):
     cache = _load_cache()
     albums, warnings, now = [], [], time.time()
     changed = False
+    own_clients = client is None   # real lookups may fall back to an English client; a test client is used as given
+    english = None
     for url in urls:
         key = f"{language}|{url}"
         cached = cache.get(key)
-        if cached and now - cached.get("fetched", 0) < CACHE_TTL:
+        if cached and now - cached.get("fetched", 0) < cached.get("ttl", CACHE_TTL):
             albums.append(cached["album"])
             continue
         if parse_album_url(url) is None:
             warnings.append(f"Ignored {url}: not a YouTube Music album or playlist link")
             continue
+        album, failure, ttl = None, None, CACHE_TTL
         try:
             if client is None:
                 from ytmusicapi import YTMusic  # imported late so a missing package is a clear message
@@ -169,18 +228,63 @@ def scan_album_shelf(path, client=None, language=None):
         except ImportError:
             raise RuntimeError("ytmusicapi is not installed: run  pip install ytmusicapi")
         except Exception as error:  # one bad line should not hide the other albums
+            failure = error
+        if album is None and own_clients and language != "en":
+            try:  # some albums only parse in English: better English titles than no album
+                if english is None:
+                    from ytmusicapi import YTMusic
+                    english = YTMusic(language="en")
+                album = fetch_album(english, url, warnings)
+                warnings.append(f"{url}: '{language}' titles failed ({failure}); loaded in English instead")
+                ttl = 24 * 3600  # asked again after a day, in case the preferred language works by then
+            except Exception as error:
+                failure = f"{failure}; English retry: {error}"
+        if album is None:
             if cached:
                 albums.append(cached["album"])
-                warnings.append(f"Could not refresh {url} ({error}); showing the saved copy")
+                warnings.append(f"Could not refresh {url} ({failure}); showing the saved copy")
             else:
-                warnings.append(f"Could not load {url}: {error}")
+                warnings.append(f"Could not load {url}: {failure}")
             continue
-        cache[key] = {"fetched": now, "album": album}
+        cache[key] = {"fetched": now, "ttl": ttl, "album": album}
         albums.append(album)
         changed = True
     if changed:
         _save_cache(cache)
     return {"title": Path(path).stem, "albums": albums, "warnings": warnings}
+
+
+def diagnose(url, client=None, language=None):
+    """Try every route for one link and print what each did. Run:  python album_shelf.py <url or album.txt>"""
+    import traceback
+    language = language or TITLE_LANGUAGE
+    if client is None:
+        import ytmusicapi
+        print(f"ytmusicapi {getattr(ytmusicapi, '__version__', '?')}, language '{language}'")
+        client = ytmusicapi.YTMusic(language=language)
+    print(url)
+    try:
+        steps = _attempts(client, url, [])
+    except ValueError as error:
+        print(f"  {error}")
+        return
+    for name, attempt in steps:
+        try:
+            album = attempt()
+        except Exception:
+            print(f"  {name}: FAILED\n" + "".join("    " + line for line in traceback.format_exc(limit=-3).splitlines(True)))
+            continue
+        first = album["tracks"][0] if album["tracks"] else {}
+        print(f"  {name}: ok - '{album['name']}' by {album['artist'] or '?'}, {len(album['tracks'])} tracks, "
+              f"cover {'yes' if album['cover'] else 'NO'}, first track '{first.get('name', '-')}' {first.get('duration', '')}")
+
+
+if __name__ == "__main__":
+    import sys
+    targets = sys.argv[1:] or ["album.txt"]
+    for target in targets:
+        for link in ([target] if target.startswith("http") else read_album_lines(target)):
+            diagnose(link)
 
 
 # ----- Now Playing cover -----
@@ -191,6 +295,19 @@ NEGATIVE_TTL = 24 * 3600       # a song that was not found is looked up again af
 def _norm(text):
     """Case, width and punctuation insensitive form, so 'Lullaby!' matches 'lullaby' and ＡＢＣ matches abc."""
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text or "").casefold())
+
+
+# "【MV】", "(Official Video)", "- Music Video" and similar tags that a music video's title carries
+_DECORATION = re.compile(
+    r"[【\[\(（]\s*(?:official\s*)?(?:music\s*video|video|mv|m/v|lyric\s*video|lyrics?|audio|visuali[sz]er)\s*[】\]\)）]"
+    r"|\s[-–—|/]\s*(?:official\s*)?(?:music\s*video|video|mv|lyric\s*video)\s*$",
+    re.IGNORECASE)
+
+
+def _title_variants(title):
+    """The title as given, then without MV-style tags (when that changes anything)."""
+    cleaned = re.sub(r"\s+", " ", _DECORATION.sub(" ", title)).strip(" -–—|/")
+    return [title] + ([cleaned] if cleaned and cleaned != title else [])
 
 
 def _score_song(result, title, artist, duration):
@@ -214,17 +331,31 @@ def _score_song(result, title, artist, duration):
     return score
 
 
+# Languages YouTube Music is asked to search in for a playing song's cover, in order. English comes first because
+# searching with TITLE_LANGUAGE ("ja") could miss titles; Japanese is the second chance. Albums still use TITLE_LANGUAGE.
+COVER_LANGUAGES = ("en", "ja")
+_search_clients = {}   # one ytmusicapi client per language, made on first use and kept
+
+
+def _search_client(language):
+    if language not in _search_clients:
+        from ytmusicapi import YTMusic
+        _search_clients[language] = YTMusic(language=language)
+    return _search_clients[language]
+
+
 def lookup_song_cover(title, artist="", duration=None, client=None, language=None):
     """Find the playing song on YouTube Music and return its album cover (600 px square where possible).
 
     `duration` is the song's length in seconds, if known; it helps pick the right version.
+    `language` forces one search language; by default COVER_LANGUAGES are tried in turn until one finds the song.
     `client` is only for tests. Results are cached, a miss for a day.
     """
-    language = language or TITLE_LANGUAGE
+    languages = [language] if language else list(COVER_LANGUAGES)
     title = (title or "").strip()
     if not title:
         return {"found": False}
-    key = f"song2|{language}|{_norm(title)}|{_norm(artist)}"   # song2: matching rules changed, old misses are not reused
+    key = f"song4|{'+'.join(languages)}|{_norm(title)}|{_norm(artist)}"   # song4: languages changed, old misses are not reused
     cache = _load_cache()
     now = time.time()
     cached = cache.get(key)
@@ -232,40 +363,42 @@ def lookup_song_cover(title, artist="", duration=None, client=None, language=Non
         ttl = CACHE_TTL if cached["result"].get("found") else NEGATIVE_TTL
         if now - cached.get("fetched", 0) < ttl:
             return cached["result"]
-    try:
-        if client is None:
-            from ytmusicapi import YTMusic
-            client = YTMusic(language=language)
-    except ImportError:
-        raise RuntimeError("ytmusicapi is not installed: run  pip install ytmusicapi")
-    try:
-        results = client.search(f"{title} {artist}".strip(), filter="songs", limit=10)
-    except Exception as error:  # not cached, so the next poll can try again
-        return {"found": False, "error": str(error)}
-    results = results or []
-    scored = [(_score_song(result, title, artist, duration), result) for result in results]
-    best, best_score = None, 0
-    for score, result in scored:
-        if score > best_score:
-            best, best_score = result, score
-    if best_score < MIN_COVER_SCORE:
-        # The query already holds the artist, so YouTube Music's own top hit is trusted when its title is exactly the
-        # one playing, even if the artist is credited differently (soundtracks, composers, "Various Artists").
-        best = results[0] if results and _norm(results[0].get("title")) == _norm(title) else None
-    found = {"found": False}
-    cover = _best_cover(best.get("thumbnails")) if best is not None else ""
-    if cover:
-        found = {
-            "found": True,
-            "cover": cover,
-            "album": (best.get("album") or {}).get("name", ""),
-            "title": best.get("title") or "",
-            "artist": _artist_names(best.get("artists")),
-        }
-    else:
-        # Shown in the dashboard's browser console, to see what was searched and what came back.
-        found["candidates"] = [{"title": r.get("title"), "artists": _artist_names(r.get("artists")), "score": sc}
-                               for sc, r in scored[:3]]
+    found = {"found": False, "candidates": []}
+    for search_language in languages:
+        try:
+            search_client = client if client is not None else _search_client(search_language)
+        except ImportError:
+            raise RuntimeError("ytmusicapi is not installed: run  pip install ytmusicapi")
+        for variant in _title_variants(title):
+            try:
+                results = search_client.search(f"{variant} {artist}".strip(), filter="songs", limit=10) or []
+            except Exception as error:  # not cached, so the next poll can try again
+                return {"found": False, "error": f"{search_language}: {error}"}
+            scored = [(_score_song(result, variant, artist, duration), result) for result in results]
+            best, best_score = None, 0
+            for score, result in scored:
+                if score > best_score:
+                    best, best_score = result, score
+            if best_score < MIN_COVER_SCORE:
+                # The query already holds the artist, so YouTube Music's own top hit is trusted when its title is exactly
+                # the one playing, even if the artist is credited differently (soundtracks, composers, "Various Artists").
+                best = results[0] if results and _norm(results[0].get("title")) == _norm(variant) else None
+            cover = _best_cover(best.get("thumbnails")) if best is not None else ""
+            if cover:
+                found = {
+                    "found": True,
+                    "cover": cover,
+                    "album": (best.get("album") or {}).get("name", ""),
+                    "title": best.get("title") or "",
+                    "artist": _artist_names(best.get("artists")),
+                    "language": search_language,
+                }
+                break
+            # Shown in the dashboard's browser console, to see what was searched and what came back.
+            found["candidates"] += [{"language": search_language, "title": r.get("title"),
+                                     "artists": _artist_names(r.get("artists")), "score": sc} for sc, r in scored[:3]]
+        if found["found"] or client is not None:   # a test client has no languages to switch between
+            break
     cache[key] = {"fetched": now, "result": found}
     _save_cache(cache)
     return found

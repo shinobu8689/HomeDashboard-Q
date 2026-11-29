@@ -1416,6 +1416,7 @@
             --cover: 100px;
             --panel: 200px;
             --art: 100px;
+            --art-w: 107px;
             position: absolute;
             inset: 0;
             overflow: hidden;
@@ -1436,17 +1437,17 @@
             left: 0;
             display: flex;
             height: 100%;
-            gap: var(--gap);
+            gap: var(--strip-gap, var(--gap));
             will-change: transform;
         }
 
         .board-album-item {
             position: relative;
             flex: 0 0 auto;
-            width: var(--spine);
+            width: var(--album-spine, var(--spine));
             height: 100%;
             overflow: hidden;
-            border-radius: 16px;
+            border-radius: 0;   /* no rounded wrapper: the spines are plain rectangles, packed like a shelf */
         }
 
         .board-album-item.is-selected { width: var(--cover); }
@@ -1487,7 +1488,7 @@
 
         .board-album-spine {
             display: flex;
-            width: var(--spine);
+            width: var(--album-spine, var(--spine));
             align-items: center;
             justify-content: center;
             overflow: hidden;
@@ -1499,7 +1500,6 @@
             border-color: rgba(255,255,255,0.38);
         }
 
-        .board-album-spine-title,
         .board-album-song-title {
             display: block;
             max-height: 100%;
@@ -1512,26 +1512,237 @@
             writing-mode: vertical-rl;
         }
 
-        .board-album-spine-title {
-            min-height: 1em;   /* a one-character title would otherwise collapse to nothing */
-            max-height: 88%;
+        /* ----- CD-case spines (the default look): a printed spine paper inside a clear jewel case, with its hinge caps and side rails intact ----- */
+        .board-album-spine.is-cd {
+            /* Everything is sized from the spine width, so the case keeps its proportions at any shelf height. */
+            --rail: calc(var(--album-spine) * 0.11);   /* the clear side rails */
+            --cap: calc(var(--album-spine) * 0.34);    /* the clear hinge caps at both ends */
+            position: relative;
+            display: block;
+            border: 0;
+            border-radius: calc(var(--album-spine) * 0.16);
+            background:
+                linear-gradient(90deg, rgba(255,255,255,0.55), rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.36) 80%, rgba(255,255,255,0.1)) left top / var(--rail) 100% no-repeat,
+                linear-gradient(270deg, rgba(255,255,255,0.55), rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.36) 80%, rgba(255,255,255,0.1)) right top / var(--rail) 100% no-repeat,
+                rgba(255,255,255,0.07);
+            /* the outer edge of the clear plastic */
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.42), inset 0 0 0 2px rgba(255,255,255,0.08);
+        }
+
+        .board-album-spine.is-cd:hover {
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.85), inset 0 0 0 2px rgba(255,255,255,0.16);
+        }
+
+        /* The hinge caps: clear plastic at the top and bottom, each with the little tab of the case. They sit over the paper. */
+        .board-album-spine.is-cd::before,
+        .board-album-spine.is-cd::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            left: 0;
+            z-index: 3;
+            height: var(--cap);
+            background:
+                linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)) center 66% / 34% max(1px, 5%) no-repeat,   /* the slot under the tab */
+                linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)) center 38% / 46% 34% no-repeat,   /* the tab */
+                linear-gradient(rgba(255,255,255,0.36), rgba(255,255,255,0.16));
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45);
+            pointer-events: none;
+        }
+
+        .board-album-spine.is-cd::before {
+            top: 0;
+            border-radius: calc(var(--album-spine) * 0.16) calc(var(--album-spine) * 0.16) 0 0;
+        }
+
+        .board-album-spine.is-cd::after {
+            bottom: 0;
+            border-radius: 0 0 calc(var(--album-spine) * 0.16) calc(var(--album-spine) * 0.16);
+            transform: scaleY(-1);   /* the same cap, turned over */
+        }
+
+        /* A faint glare across the plastic. */
+        .cd-glare {
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            border-radius: inherit;
+            background: linear-gradient(100deg, rgba(255,255,255,0.2), rgba(255,255,255,0.04) 32%, transparent 55%);
+            pointer-events: none;
+        }
+
+        /* The printed paper sits between the rails and between the caps, so no text can run under the plastic. */
+        .cd-paper {
+            position: absolute;
+            top: var(--cap);
+            right: var(--rail);
+            bottom: var(--cap);
+            left: var(--rail);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: calc(var(--album-spine) * 0.1);
+            padding: max(3px, calc(var(--album-spine) * 0.14)) 0;
+            overflow: hidden;
+            background: var(--cd-bg, #111);
+            color: var(--cd-fg, #fff);
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.3);
+            isolation: isolate;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .board-album-spine.is-cd.is-flipped .cd-paper {
+            flex-direction: column-reverse;
+        }
+
+        /* The paper is the whole cover, stretched along the spine and blurred, under a veil that keeps the text readable. */
+        .cd-paper::before,
+        .cd-paper::after {
+            content: '';
+            position: absolute;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .cd-paper::before {
+            inset: -10%;
+            background: var(--cd-art, none) 0 0 / 100% 100% no-repeat;
+            filter: blur(3px) saturate(1.25);
+        }
+
+        .cd-paper::after {
+            inset: 0;
+            background: var(--cd-veil, rgba(0,0,0,0.4));
+        }
+
+        .board-album-spine.is-cd.has-art .cd-paper::before,
+        .board-album-spine.is-cd.has-art .cd-paper::after {
+            opacity: 1;
+        }
+
+        .cd-thumb {
+            flex: none;
+            width: calc(100% - 2px);
+            aspect-ratio: 1;
+            border-radius: 1px;
+            background: var(--cd-art, none) center / cover no-repeat, rgba(255,255,255,0.12);
+            box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+        }
+
+        .cd-artist,
+        .cd-title {
+            --ls: 0.02em;
+            display: block;
+            overflow: hidden;
+            line-height: 1;
+            letter-spacing: var(--ls);
+            /* The last letter-space is added after the final character, which pulls the text off centre: this balances it. */
+            padding-block-start: var(--ls);
+            text-align: center;   /* in vertical text this centres along the spine */
+            text-overflow: clip;  /* the script cuts titles at a whole character and adds "…" itself, so no glyph is ever sliced */
+            white-space: nowrap;
+            writing-mode: vertical-rl;
+            font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+        }
+
+        .cd-artist {
+            --ls: 0.08em;
+            min-height: 1em;
+            max-height: 30%;
+            flex: 0 1 auto;
+            font-size: max(6px, calc(var(--album-spine) * 0.27));
+            opacity: 0.85;
+            text-transform: uppercase;
+        }
+
+        .cd-title {
+            min-height: 0;
+            flex: 1 1 0;
+            font-size: max(9px, calc(var(--album-spine) * 0.5));
+            font-weight: 700;
+        }
+
+        /* Type variations, chosen from the cover: light covers set the title in serif capitals, dark ones in mono. */
+        .board-album-spine.is-cd[data-cd="light"] .cd-title {
+            --ls: 0.06em;
+            font-family: Georgia, "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif;
+            text-transform: uppercase;
+        }
+
+        .board-album-spine.is-cd[data-cd="dark"] .cd-title {
+            font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Hiragino Sans", "Yu Gothic", "Noto Sans Mono CJK JP", monospace;
         }
 
         .board-album-cover {
             top: 50%;
             width: var(--cover);
-            height: var(--cover);
-            overflow: hidden;
-            border-radius: 16px;
-            background: rgba(255,255,255,0.08);
-            box-shadow: 0 14px 32px rgba(0,0,0,0.35);
+            height: calc(var(--cover) / 1.07);   /* the case ratio; the script uses the same 1.07 */
             transform: translateY(-50%);
         }
 
+        /* ----- CD-case front: the cover (and the art of an open album) fills a clear jewel case, hinge on the spine side ----- */
+        .board-album-cover,
+        .board-album-art {
+            --hinge: 6.5%;   /* 1 - 1/1.07: what is left of the case once the insert is square */
+            overflow: hidden;
+            border: 0;
+            border-radius: 3%;
+            background: rgba(255,255,255,0.1);
+        }
+
+        .board-album-cover {
+            box-shadow: 0 14px 32px rgba(0,0,0,0.35);
+        }
+
+        .board-album-art {
+            position: relative;
+        }
+
+        /* The hinge side: a clear strip with the two hinge knuckles, matching the spine that stands next to it. */
+        .board-album-cover::before,
+        .board-album-art::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 2;
+            width: var(--hinge);
+            background:
+                linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55)) 50% 3.5% / 56% 7% no-repeat,
+                linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55)) 50% 96.5% / 56% 7% no-repeat,
+                linear-gradient(90deg, rgba(255,255,255,0.42), rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.26));
+            box-shadow: inset -1px 0 0 rgba(255,255,255,0.45);
+            pointer-events: none;
+        }
+
+        /* The plastic over the art: its outer edge and a faint glare. */
+        .board-album-cover::after,
+        .board-album-art::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 4;
+            border-radius: inherit;
+            background: linear-gradient(115deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 30%, transparent 52%);
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 0 0 2px rgba(255,255,255,0.08);
+            pointer-events: none;
+        }
+
+        .board-album-cover:hover::after,
+        .board-album-art:hover::after {
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.85), inset 0 0 0 2px rgba(255,255,255,0.16);
+        }
+
+        /* The printed insert is square and fills the case from the hinge to the far edge, so it never runs under the hinge. */
         .board-album-cover img,
         .board-album-art img {
+            position: absolute;
+            top: 0;
+            left: var(--hinge);
             display: block;
-            width: 100%;
+            width: calc(100% - var(--hinge));
             height: 100%;
             object-fit: cover;
         }
@@ -1540,7 +1751,8 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            left: 0;
+            left: var(--hinge);
+            z-index: 3;
             padding: 1.4em 0.7em 0.55em;
             background: linear-gradient(transparent, rgba(0,0,0,0.78));
             font-size: calc(var(--spine) * 0.36);
@@ -1568,19 +1780,11 @@
 
         .board-album-art {
             flex: none;
-            width: var(--art);
+            width: var(--art-w);
             height: var(--art);
             align-self: center;
-            overflow: hidden;
             padding: 0;
-            border: 1px solid rgba(255,255,255,0.14);
-            border-radius: 12px;
-            background: rgba(255,255,255,0.08);
             cursor: pointer;
-        }
-
-        .board-album-art:hover {
-            border-color: rgba(255,255,255,0.38);
         }
 
         .board-album-song {
@@ -4745,20 +4949,52 @@
             return String(text || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
         }
 
-        // The cover of an Album shelf album that has this song, preferring one by the same artist.
+        const ARTIST_SPLIT = /[、,，&＆/／×・;；]|\sx\s|\sand\s|\sfeat\.?\s|\sft\.?\s|\swith\s/i;
+
+        function artistParts(text) {
+            return String(text || '').split(ARTIST_SPLIT).map(normalizeSongText).filter(part => part.length >= 2);
+        }
+
+        // Do two artist lists share a name? "wotaku、zensen" and "ど～ぱみん, zensen, wotaku" do, whatever the order.
+        function artistsOverlap(first, second) {
+            const left = artistParts(first);
+            const right = artistParts(second);
+            return left.some(a => right.some(b => a === b || a.includes(b) || b.includes(a)));
+        }
+
+        function clockSeconds(text) {
+            const match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(String(text || '').trim());
+            return match ? Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
+        }
+
+        // The cover of the Album shelf album that has the playing song. A song with a music video plays under the
+        // video's title ("【MV】Lindenbaum"), so a title that merely contains the track's title also counts, if the
+        // artist or the length agrees. A plain exact title is enough on its own.
         function findShelfCover(data) {
             const wantedTitle = normalizeSongText(data.title);
             if (!wantedTitle) return '';
-            const wantedArtist = normalizeSongText(data.artist);
+            const wantedSeconds = Number.isFinite(data.duration) && data.duration > 0 ? data.duration : null;
             let best = null;
             activeBoardCards().filter(card => card.typeId === 'album-shelf').forEach(card => {
                 (card.albums || []).forEach(album => {
                     if (!album.cover || nowPlayingArt.failed.has(album.cover)) return;
-                    if (!album.tracks.some(track => normalizeSongText(track.name) === wantedTitle)) return;
-                    const albumArtist = normalizeSongText(album.artist);
-                    const sameArtist = Boolean(wantedArtist && albumArtist
-                        && (albumArtist.includes(wantedArtist) || wantedArtist.includes(albumArtist)));
-                    if (!best || (sameArtist && !best.sameArtist)) best = { cover: album.cover, sameArtist };
+                    const sameArtist = artistsOverlap(data.artist, album.artist);
+                    album.tracks.forEach(track => {
+                        const trackTitle = normalizeSongText(track.name);
+                        let score = 0;
+                        if (!trackTitle) return;
+                        if (trackTitle === wantedTitle) score = 10;
+                        else if (trackTitle.length >= 3 && wantedTitle.includes(trackTitle)) score = 6;
+                        else if (wantedTitle.length >= 3 && trackTitle.includes(wantedTitle)) score = 5;
+                        else return;
+                        if (sameArtist) score += 3;
+                        const seconds = clockSeconds(track.duration);
+                        if (wantedSeconds && seconds) {
+                            const gap = Math.abs(seconds - wantedSeconds);
+                            score += gap <= 3 ? 2 : gap <= 15 ? 1 : 0;
+                        }
+                        if (score >= 8 && (!best || score > best.score)) best = { cover: album.cover, score };
+                    });
                 });
             });
             return best ? best.cover : '';
@@ -4768,7 +5004,8 @@
         function nowPlayingCoverSource() {
             const data = nowPlayingData;
             if (!data?.active) return { key: '', url: '', source: '' };
-            if (isYouTubeMusicSource(data) && nowPlayingArt.url && nowPlayingArt.trackKey === nowPlayingTrackKey(data)) {
+            if (nowPlayingArt.url && nowPlayingArt.trackKey === nowPlayingTrackKey(data)
+                && (isYouTubeMusicSource(data) || nowPlayingArt.origin === 'click')) {
                 return { key: `yt:${nowPlayingArt.url}`, url: nowPlayingArt.url, source: 'yt' };
             }
             if (data.hasThumbnail && data.thumbnailKey) {
@@ -4803,7 +5040,51 @@
             nowPlayingArt.origin = '';
         }
 
-        // Runs on every update while YT Music plays; cheap, because the search is only started once per track.
+        // ---- Cover handed over by a click on an Album shelf song ----
+        // Choosing a song opens it on YT Music, and the shelf already holds that album's cover. So the cover is passed
+        // to the Now Playing card for whatever starts playing next, without matching titles. That can be a YT Music
+        // window or a browser tab (the card only sees "Microsoft Edge" then), so browsers count as a source here.
+        const HANDOFF_WINDOW = 120000;   // ms after the click in which the next track is taken to be the clicked song
+        const BROWSER_APP = /edge|chrome|firefox|brave|opera|vivaldi/i;
+        let shelfHandoff = null;         // { cover, track, baselineKey, at, used }
+
+        function shelfHandoffActive(data) {
+            return Boolean(shelfHandoff && data?.active && Date.now() - shelfHandoff.at <= HANDOFF_WINDOW);
+        }
+
+        // Called by the Album shelf when a song is chosen.
+        function rememberShelfPlay(album, track) {
+            if (!album.cover) return;
+            const data = nowPlayingData;
+            shelfHandoff = {
+                cover: album.cover,
+                track: track.name,
+                at: Date.now(),
+                baselineKey: data?.active ? nowPlayingTrackKey(data) : '',   // what was playing at the click
+                used: false
+            };
+            if (data?.active && shelfHandoffActive(data)) {   // the song may already be playing
+                resolveNowPlayingArt(data);
+                document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
+            }
+        }
+
+        // The handed-over cover, if the playing track is the clicked song or the first new track since the click.
+        function handoffCoverFor(data) {
+            if (!shelfHandoffActive(data) || nowPlayingArt.failed.has(shelfHandoff.cover)) return '';
+            if (!isYouTubeMusicSource(data) && !BROWSER_APP.test(data.app || '')) return '';
+            const playing = normalizeSongText(data.title);
+            const clicked = normalizeSongText(shelfHandoff.track);
+            const sameSong = Boolean(playing && clicked && (playing === clicked
+                || (clicked.length >= 3 && playing.includes(clicked)) || (playing.length >= 3 && clicked.includes(playing))));
+            const newTrack = nowPlayingTrackKey(data) !== shelfHandoff.baselineKey;
+            if (!sameSong && !(newTrack && !shelfHandoff.used)) return '';
+            shelfHandoff.used = true;   // later, unrelated tracks are not taken for the clicked song
+            return shelfHandoff.cover;
+        }
+
+        // Runs on every update while YT Music plays (or right after a shelf click); cheap, because the search is only
+        // started once per track.
         function resolveNowPlayingArt(data) {
             if (!data.title) return;
             const trackKey = nowPlayingTrackKey(data);
@@ -4813,6 +5094,14 @@
                 nowPlayingArt.origin = '';
                 nowPlayingArt.failed.clear();
             }
+            if (nowPlayingArt.origin === 'click') return;
+            const handed = handoffCoverFor(data);
+            if (handed) {
+                nowPlayingArt.url = handed;
+                nowPlayingArt.origin = 'click';
+                return;
+            }
+            if (!isYouTubeMusicSource(data)) return;   // from here on only YT Music's own app is handled
             if (nowPlayingArt.origin !== 'shelf') {
                 const shelfCover = findShelfCover(data);
                 if (shelfCover) {
@@ -4827,6 +5116,10 @@
         async function lookupNowPlayingArt(data, trackKey) {
             if (nowPlayingArtLookup === trackKey) return;   // once per track, not once per poll
             nowPlayingArtLookup = trackKey;
+            const playing = { title: data.title, artist: data.artist, duration: data.duration };
+            if (activeBoardCards().some(card => card.typeId === 'album-shelf' && card.albums?.length)) {
+                console.info('Now playing: no Album shelf album matched', playing, '- searching YT Music');
+            }
             try {
                 const url = new URL('/now-playing-art', getNowPlayingEndpoint());
                 url.searchParams.set('title', data.title);
@@ -4837,17 +5130,16 @@
                 const result = await response.json();
                 if (nowPlayingArt.trackKey !== trackKey) return;   // the track changed while waiting
                 if (result.found && isWebUrl(result.cover)) {
-                    if (nowPlayingArt.origin !== 'shelf' && !nowPlayingArt.failed.has(result.cover)) {
+                    if (nowPlayingArt.origin !== 'shelf' && nowPlayingArt.origin !== 'click' && !nowPlayingArt.failed.has(result.cover)) {
                         nowPlayingArt.url = result.cover;
                         nowPlayingArt.origin = 'search';
                         document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
                     }
                 } else {
-                    console.warn(`No YT Music cover found for "${data.title}" (${data.artist || 'unknown artist'})`,
-                        result.error || result.candidates || '');
+                    console.warn('No YT Music cover found for', playing, result.error || result.candidates || '');
                 }
             } catch (error) {
-                if (nowPlayingArt.trackKey === trackKey) console.warn('Could not look up the YT Music cover:', error);
+                if (nowPlayingArt.trackKey === trackKey) console.warn('Could not look up the YT Music cover for', playing, error);
             }
         }
 
@@ -4857,7 +5149,7 @@
             nowPlayingFetchedAt = performance.now();
             const active = Boolean(data?.active);
             const playing = active && data.status === 'playing';
-            if (isYouTubeMusicSource(data)) resolveNowPlayingArt(data);
+            if (isYouTubeMusicSource(data) || shelfHandoffActive(data)) resolveNowPlayingArt(data);
 
             activeBoardCards().filter(card => card.typeId === 'now-playing').forEach(card => {
                 const element = document.querySelector(`[data-card-id="${card.id}"]`);
@@ -5296,6 +5588,188 @@
             }
         }
 
+        // ----- CD-case spine style, chosen from the cover's colours -----
+        // light cover -> white paper, serif title; dark -> black, mono title; one strong hue -> that colour;
+        // anything else (busy, many colours) -> a blurred crop of the cover.
+        function classifyCover(pixels) {
+            const bins = Array.from({ length: 12 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
+            let count = 0;
+            let lumaSum = 0;
+            let colourful = 0;
+            let colourWeight = 0;
+            let sumR = 0;
+            let sumG = 0;
+            let sumB = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] < 128) continue;
+                const r = pixels[i];
+                const g = pixels[i + 1];
+                const b = pixels[i + 2];
+                const max = Math.max(r, g, b);
+                const min = Math.min(r, g, b);
+                const value = max / 255;
+                const saturation = max ? (max - min) / max : 0;
+                count++;
+                sumR += r;
+                sumG += g;
+                sumB += b;
+                lumaSum += (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                if (saturation > 0.35 && value > 0.3) {
+                    colourful++;
+                    const range = max - min;
+                    let hue;
+                    if (max === r) hue = ((g - b) / range) % 6;
+                    else if (max === g) hue = (b - r) / range + 2;
+                    else hue = (r - g) / range + 4;
+                    const bin = bins[Math.floor(((hue * 60 + 360) % 360) / 30) % 12];
+                    const weight = saturation * value;
+                    bin.weight += weight;
+                    colourWeight += weight;
+                }
+            }
+            if (!count) return null;
+            const luma = lumaSum / count;
+            const colourfulShare = colourful / count;
+            // Every spine is the blurred cover; what the cover looks like decides the type and the text colour.
+            const lightCover = luma > 0.62;
+            const look = {
+                fg: lightCover ? '#15151a' : '#ffffff',
+                veil: lightCover ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.4)',
+                base: `rgb(${Math.round(sumR / count)}, ${Math.round(sumG / count)}, ${Math.round(sumB / count)})`
+            };
+            if (luma >= 0.8 && colourfulShare < 0.15) return { template: 'light', ...look };       // serif capitals
+            if (luma <= 0.36 && colourfulShare < 0.3) return { template: 'dark', ...look };        // mono
+            // One strong hue: bold sans. The strongest hue counts its two neighbours, so a colour that straddles a bin edge still wins.
+            let best = 0;
+            for (let i = 0; i < 12; i++) {
+                best = Math.max(best, bins[(i + 11) % 12].weight + bins[i].weight + bins[(i + 1) % 12].weight);
+            }
+            if (colourfulShare >= 0.3 && best > 0 && best / colourWeight >= 0.55) return { template: 'solid', ...look };
+            return { template: 'texture', ...look };
+        }
+
+        const coverStyleCache = new Map();   // cover url -> promise of its spine style (null if it could not be read)
+
+        function analyzeCover(url) {
+            if (!coverStyleCache.has(url)) {
+                coverStyleCache.set(url, new Promise(resolve => {
+                    const image = new Image();
+                    image.crossOrigin = 'anonymous';
+                    image.referrerPolicy = 'no-referrer';
+                    image.onload = () => {
+                        try {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 32;
+                            canvas.height = 32;
+                            const context = canvas.getContext('2d', { willReadFrequently: true });
+                            context.drawImage(image, 0, 0, 32, 32);
+                            resolve(classifyCover(context.getImageData(0, 0, 32, 32).data));
+                        } catch (error) {
+                            resolve(null);   // the image server does not allow reading its pixels
+                        }
+                    };
+                    image.onerror = () => resolve(null);
+                    image.src = url;
+                }));
+            }
+            return coverStyleCache.get(url);
+        }
+
+        // The title as printed on a CD spine: without "(feat. …)" credits, which only use up the little room there is.
+        function cleanSpineTitle(name) {
+            const text = String(name || '');
+            const cleaned = text
+                .replace(/\s*[(（\[【][^)）\]】]*\b(?:feat|ft|featuring)\b[^)）\]】]*[)）\]】]/gi, '')
+                .replace(/\s+(?:feat|ft|featuring)\.?\s.*$/i, '')
+                .replace(/\s*[(（\[【]\s*(?:feat|ft|featuring)\b.*$/i, '')   // a credit whose closing bracket is missing
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+            return cleaned || text;
+        }
+
+        // Make a spine title fit: shrink it a little, then, if it is still too long, cut it between words (not through one)
+        // and, for a single word or Japanese (no spaces), at a whole character, ending in "…". The CSS never slices a glyph.
+        function fitCdTitle(element, text) {
+            element.textContent = text;
+            element.style.fontSize = '';
+            const overflowing = () => element.scrollHeight > element.clientHeight + 0.5;
+            if (!overflowing()) return;
+            const base = parseFloat(getComputedStyle(element).fontSize);
+            const floor = Math.max(7, base * 0.72);
+            let size = base;
+            while (overflowing() && size - 0.5 >= floor) {
+                size -= 0.5;
+                element.style.fontSize = `${size}px`;
+            }
+            if (!overflowing()) return;
+            const words = text.split(/\s+/);
+            while (overflowing() && words.length > 1) {
+                words.pop();
+                element.textContent = `${words.join(' ')}…`;
+            }
+            if (!overflowing()) return;
+            // Still too long: the largest number of whole characters that fits with the "…".
+            const chars = Array.from(words[0] || text);
+            let low = 1;
+            let high = chars.length;
+            const cut = count => `${chars.slice(0, count).join('').trimEnd()}…`;
+            while (low < high) {
+                const middle = Math.ceil((low + high) / 2);
+                element.textContent = cut(middle);
+                if (overflowing()) high = middle - 1; else low = middle;
+            }
+            element.textContent = cut(low);
+        }
+
+        function fillCdSpine(spine, album) {
+            spine.classList.add('is-cd');
+            // Half of the spines carry the cover at the top, half at the bottom: decided by the album, so it stays put.
+            const hash = [...String(album.id)].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+            if (hash % 2) spine.classList.add('is-flipped');
+            if (album.cover) spine.style.setProperty('--cd-art', `url(${JSON.stringify(album.cover)})`);
+
+            const paper = document.createElement('span');
+            paper.className = 'cd-paper';
+            if (album.cover) {
+                const thumb = document.createElement('span');
+                thumb.className = 'cd-thumb';
+                paper.appendChild(thumb);
+            }
+            if (album.artist) {
+                const artist = document.createElement('span');
+                artist.className = 'cd-artist';
+                artist.textContent = album.artist;
+                if (/[\u3040-\u30ff]/.test(album.artist)) artist.lang = 'ja';   // so kanji use their Japanese forms
+                paper.appendChild(artist);
+            }
+            const title = document.createElement('span');
+            title.className = 'cd-title';
+            spine.cdTitleText = cleanSpineTitle(album.name);
+            title.textContent = spine.cdTitleText;
+            if (/[\u3040-\u30ff]/.test(spine.cdTitleText)) title.lang = 'ja';   // so kanji use their Japanese forms
+            spine.cdTitle = title;
+            paper.appendChild(title);
+            spine.appendChild(paper);
+            const glare = document.createElement('span');
+            glare.className = 'cd-glare';
+            spine.appendChild(glare);
+
+            const apply = style => {
+                spine.dataset.cd = style.template;
+                spine.style.setProperty('--cd-bg', style.base);
+                spine.style.setProperty('--cd-fg', style.fg);
+                spine.style.setProperty('--cd-veil', style.veil);
+            };
+            if (album.cover) {
+                spine.classList.add('has-art');
+                // If the colours cannot be read, the blurred cover still shows (it needs no pixel access), in white type.
+                analyzeCover(album.cover).then(style => apply(style
+                    || { template: 'texture', base: '#222', fg: '#ffffff', veil: 'rgba(0, 0, 0, 0.4)' }));
+            } else {
+                apply({ template: 'dark', base: '#0b0b0d', fg: '#f4f4f4', veil: 'transparent' });   // no cover: plain black
+            }
+        }
+
         function renderAlbumShelf(card, element) {
             const shelf = document.createElement('div');
             shelf.className = 'board-album-shelf';
@@ -5403,6 +5877,7 @@
                         // Songs stream from YouTube Music: choosing one opens its link in a new tab.
                         button.addEventListener('click', () => {
                             if (track.url) window.open(track.url, '_blank', 'noopener');
+                            rememberShelfPlay(album, track);   // the Now Playing card gets this album's cover
                             setCursor(index, childIndex);
                         });
                     }
@@ -5421,11 +5896,7 @@
                 spine.className = 'board-album-layer board-album-spine';
                 spine.title = label(album);
                 spine.setAttribute('aria-label', label(album));
-                if (album.cover) spine.style.setProperty('--art', `url(${JSON.stringify(album.cover)})`);
-                const spineTitle = document.createElement('span');
-                spineTitle.className = 'board-album-spine-title';
-                spineTitle.textContent = album.name;
-                spine.appendChild(spineTitle);
+                fillCdSpine(spine, album);
                 spine.addEventListener('click', () => setCursor(index, -1));
 
                 const cover = document.createElement('button');
@@ -5471,6 +5942,7 @@
             }
 
             let firstLayout = true;
+            let lastFitKey = '';
             function update() {
                 const width = shelf.clientWidth;
                 const height = shelf.clientHeight;
@@ -5478,24 +5950,34 @@
                 normalizeCursor();
 
                 const gap = Math.max(4, Math.round(height * 0.03));
-                const spineWidth = Math.round(height * 0.17);
-                const coverWidth = Math.round(Math.min(height, width * 0.62));
-                const artWidth = height - gap * 2;
+                const spineWidth = Math.round(height * 0.17);   // song spines in an open album
+                // CD-case album spines are slim, like the real thing.
+                const albumSpine = Math.max(16, Math.round(height * 0.115));
+                // A jewel case front is a little wider than tall: a hinge strip, then the square insert.
+                const caseRatio = 1.07;
+                const coverWidth = Math.round(Math.min(height * caseRatio, width * 0.62));
+                const artHeight = height - gap * 2;
+                const artWidth = Math.round(artHeight * caseRatio);
                 shelf.style.setProperty('--gap', `${gap}px`);
                 shelf.style.setProperty('--spine', `${spineWidth}px`);
+                shelf.style.setProperty('--album-spine', `${albumSpine}px`);
+                // CD spines stand almost touching, like a row of cases on a shelf.
+                const stripGap = 2;
+                shelf.style.setProperty('--strip-gap', `${stripGap}px`);
                 shelf.style.setProperty('--cover', `${coverWidth}px`);
-                shelf.style.setProperty('--art', `${artWidth}px`);
+                shelf.style.setProperty('--art', `${artHeight}px`);
+                shelf.style.setProperty('--art-w', `${artWidth}px`);
 
                 const open = card.albumOpenIndex;
                 const cursor = card.albumCursor;
                 // Padding + border + art + every song, so the whole album is open even past the card's edges.
                 const panelWidths = itemLists.map(items => gap * 2 + 2 + artWidth + items.length * (spineWidth + gap));
                 const widths = entries.map((_, index) =>
-                    index === open ? panelWidths[index] : (index === cursor.album ? coverWidth : spineWidth));
+                    index === open ? panelWidths[index] : (index === cursor.album ? coverWidth : albumSpine));
                 const lefts = [];
                 let x = 0;
-                widths.forEach(value => { lefts.push(x); x += value + gap; });
-                const total = x - gap;
+                widths.forEach(value => { lefts.push(x); x += value + stripGap; });
+                const total = x - stripGap;
 
                 // Keep the cursor in the middle of the card. The strip only stops short of its ends when it
                 // is longer than the card, and is centred as a whole when it is shorter.
@@ -5524,6 +6006,15 @@
                             child.classList.toggle('is-cursor', isOpen && isCursorAlbum && sub === cursor.sub));
                     }
                 });
+
+                // Titles are fitted to their spine when the card's size changes.
+                const fitKey = `${width}x${height}`;
+                if (fitKey !== lastFitKey) {
+                    lastFitKey = fitKey;
+                    entries.forEach(entry => {
+                        if (entry.spine.cdTitle) fitCdTitle(entry.spine.cdTitle, entry.spine.cdTitleText);
+                    });
+                }
 
                 const order = buildOrder();
                 const position = order.findIndex(step => step.album === cursor.album && step.sub === cursor.sub);
@@ -6661,6 +7152,7 @@
                     });
                     setting.append(label, inputRow, status);
                     menu.appendChild(setting);
+
                     const divider = document.createElement('div');
                     divider.className = 'board-card-menu-divider';
                     menu.appendChild(divider);
