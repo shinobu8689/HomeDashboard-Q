@@ -135,12 +135,36 @@ def _timeline(session, status: str):
         return None, None
 
 
+async def _describe_sessions(manager) -> list[dict]:
+    """Every media session Windows knows about (not just the one picked above).
+
+    The dashboard uses this to tell whether media other than its own hidden YT Music player has started playing.
+    """
+    described: list[dict] = []
+    for session in list(manager.get_sessions()):
+        try:
+            properties = await session.try_get_media_properties_async()
+            status = _PLAYBACK_STATUS.get(int(session.get_playback_info().playback_status), "stopped")
+            position, duration = _timeline(session, status)
+            described.append({
+                "app": _friendly_app_name(session.source_app_user_model_id),
+                "title": properties.title or "",
+                "artist": properties.artist or properties.album_artist or "",
+                "status": status,
+                "position": position,
+                "duration": duration,
+            })
+        except Exception:  # one odd session must not break the whole read
+            continue
+    return described
+
+
 async def read_media_session() -> dict:
     """Snapshot of the current media session, JSON-ready."""
     manager = await _get_manager()
     session = _pick_session(manager)
     if session is None:
-        return {"active": False}
+        return {"active": False, "sessions": []}
 
     properties = await session.try_get_media_properties_async()
     info = session.get_playback_info()
@@ -156,6 +180,7 @@ async def read_media_session() -> dict:
 
     return {
         "active": True,
+        "sessions": await _describe_sessions(manager),
         "app": app,
         "title": title,
         "artist": artist,

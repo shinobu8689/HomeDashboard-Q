@@ -317,6 +317,91 @@
             #speech-indicator span { animation-duration: 1.8s; }
         }
 
+        /* ---- Background YT music: hidden player, extra Now Playing buttons, music-note wave ---- */
+        #bg-music-container {
+            position: fixed;
+            left: -10000px;
+            top: 0;
+            width: 200px;
+            height: 200px;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        #bg-music-container iframe {
+            width: 200px;
+            height: 200px;
+            border: 0;
+        }
+
+        .board-np-btn[hidden] {
+            display: none;
+        }
+
+        .board-np-btn.bg-close,
+        .board-np-btn.bg-open {
+            width: 26px;
+            height: 26px;
+            opacity: 0.75;
+        }
+
+        .board-np-btn.bg-close:hover,
+        .board-np-btn.bg-open:hover {
+            opacity: 1;
+        }
+
+        .board-np-btn.bg-close svg,
+        .board-np-btn.bg-open svg {
+            width: 62%;
+            height: 62%;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .size-1x1 .board-np-btn.bg-close,
+        .size-1x1 .board-np-btn.bg-open {
+            width: 22px;
+            height: 22px;
+        }
+
+        #music-indicator {
+            position: fixed;
+            left: 50%;
+            top: calc(4.55vh + 32px);
+            z-index: 51;
+            width: 30px;
+            height: 42px;
+            transform: translate(-50%, -50%) scale(0.8);
+            color: var(--accent);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s;
+        }
+
+        #music-indicator svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            fill: currentColor;
+        }
+
+        body.music-active:not(.speech-active) #music-indicator {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, -50%) scale(1);
+            transition-delay: 0s;
+        }
+
+        body.music-active #mini-placeholder,
+        body.music-active #clock-container.collapsed + #mini-placeholder {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.8);
+        }
+
         #clock-container.collapsed + #mini-placeholder {
             top: calc(4.55vh + 32px);
             opacity: 1;
@@ -3473,7 +3558,8 @@
 
         /* Pages 2+ keep the clock bar (clock and weather); only the "Q" and the voice wave are hidden. */
         body.no-top-bar #mini-placeholder,
-        body.no-top-bar #speech-indicator {
+        body.no-top-bar #speech-indicator,
+        body.no-top-bar #music-indicator {
             opacity: 0 !important;
             visibility: hidden !important;
             pointer-events: none !important;
@@ -3877,6 +3963,7 @@
 <body data-theme="dark">
 
     <div id="bg-media-container"></div>
+    <div id="bg-music-container" aria-hidden="true"></div>
     <div id="background-youtube-controls" hidden>
         <button id="background-youtube-play" class="background-youtube-control" type="button" aria-label="Pause YouTube background" disabled>
             <svg id="background-youtube-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"></path></svg>
@@ -3901,6 +3988,17 @@
         <div id="mini-placeholder" aria-hidden="true">Q</div>
         <div id="speech-indicator" role="img" aria-label="Speaking" aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div id="music-indicator" role="img" aria-label="Music playing" aria-hidden="true">
+            <svg viewBox="-0.2 -0.2 38 46.3" aria-hidden="true">
+                <rect class="bar" style="--i:0" x="0.00" y="33.10" width="4.6" height="12.80" rx="2.3"></rect>
+                <rect class="bar" style="--i:1" x="5.50" y="27.80" width="4.6" height="21.80" rx="2.3"></rect>
+                <rect class="bar" style="--i:2" x="11.00" y="24.90" width="4.6" height="28.90" rx="2.3"></rect>
+                <rect class="bar" style="--i:3" x="16.50" y="27.80" width="4.6" height="21.80" rx="2.3"></rect>
+                <rect class="bar stem" style="--i:4" x="22.00" y="0.00" width="4.6" height="45.90" rx="2.3"></rect>
+                <rect class="bar" style="--i:5" x="27.50" y="3.50" width="4.6" height="21.80" rx="2.3"></rect>
+                <rect class="bar" style="--i:6" x="33.00" y="8.80" width="4.6" height="12.80" rx="2.3"></rect>
+            </svg>
         </div>
 
         <main id="viewport">
@@ -4730,6 +4828,236 @@
         let nowPlayingScrub = null;
         let isNowPlayingLoading = false;
 
+        // ---- Background YT music ----
+        // music.youtube.com refuses to load inside an iframe, so the song is played through YouTube's embedded
+        // player (same video id / playlist) in a hidden frame. Windows lists that frame's audio as the browser,
+        // so the Now Playing card keeps working. `var` on purpose: the card can render before this line runs.
+        var bgMusic = { player: null, playing: false, videoId: '', listId: '', fallbackUrl: '', titles: new Set(), baseline: new Set(),
+                        graceUntil: 0, strikes: 0, failures: 0, timer: 0, lastVideoId: '', queueLength: 0 };
+        const BG_MUSIC_GRACE_MS = 8000;      // after a start or a track change, the Windows session may lag behind
+        const BG_MUSIC_STRIKES = 2;          // polls in a row that must see foreign media before the music is closed
+        const NOW_PLAYING_EXTRA_ICONS = {
+            close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+            open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
+        };
+
+        // ---- Music note wave ----
+        // Drawn by script so the long stem can follow both waves: its top edge moves with the flag bars above it and its
+        // bottom edge with the head bars below it. Runs only while the background music plays.
+        var musicNote = { raf: 0, bars: null, base: null };
+        const MUSIC_NOTE_MIN = 0.84;   // lowest bar height as a share of its full height: the note shape always stays clear
+        const MUSIC_NOTE_STEM = 4;   // bars 0-3 are the head, 4 is the stem, 5-6 are the flag
+
+        function stepMusicNote(now) {
+            const { bars, base } = musicNote;
+            const slow = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 2.2 : 1;
+            const t = now / 1000 / slow;
+            const level = bars.map((_, i) => MUSIC_NOTE_MIN + (1 - MUSIC_NOTE_MIN) * (0.5 + 0.5 * Math.sin(t * 2 * Math.PI / 1.1 - i * 0.63)));
+            bars.forEach((bar, i) => {
+                let top;
+                let bottom;
+                if (i === MUSIC_NOTE_STEM) {
+                    const flag = base[MUSIC_NOTE_STEM + 1];
+                    const head = base[MUSIC_NOTE_STEM - 1];
+                    top = base[i].y + (1 - level[MUSIC_NOTE_STEM + 1]) * flag.h / 2;                  // follows the upper wave
+                    bottom = base[i].y + base[i].h - (1 - level[MUSIC_NOTE_STEM - 1]) * head.h / 2;   // follows the lower wave
+                } else {
+                    const centre = base[i].y + base[i].h / 2;
+                    top = centre - base[i].h / 2 * level[i];
+                    bottom = centre + base[i].h / 2 * level[i];
+                }
+                bar.setAttribute('y', top.toFixed(2));
+                bar.setAttribute('height', Math.max(bottom - top, 0).toFixed(2));
+            });
+            musicNote.raf = requestAnimationFrame(stepMusicNote);
+        }
+
+        function setMusicNoteRunning(running) {
+            if (!musicNote) return;
+            if (!running) {
+                cancelAnimationFrame(musicNote.raf);
+                musicNote.raf = 0;
+                return;
+            }
+            if (musicNote.raf) return;
+            if (!musicNote.bars) {
+                musicNote.bars = [...document.querySelectorAll('#music-indicator .bar')];
+                musicNote.base = musicNote.bars.map(bar => ({ y: Number(bar.getAttribute('y')), h: Number(bar.getAttribute('height')) }));
+            }
+            if (musicNote.bars.length > MUSIC_NOTE_STEM + 1) musicNote.raf = requestAnimationFrame(stepMusicNote);
+        }
+
+        function sessionKey(session) {
+            return `${session.app || ''}|${session.title || ''}|${session.artist || ''}`;
+        }
+
+        function backgroundMusicTrackUrl() {
+            const player = bgMusic.player;
+            const id = player?.getVideoData?.()?.video_id || bgMusic.videoId;
+            if (!id) return '';
+            const list = bgMusic.listId ? `&list=${encodeURIComponent(bgMusic.listId)}` : '';
+            return `https://music.youtube.com/watch?v=${encodeURIComponent(id)}${list}`;
+        }
+
+        function syncBackgroundMusicUi() {
+            if (!bgMusic) return;
+            document.body.classList.toggle('music-active', Boolean(bgMusic.player && bgMusic.playing));
+            setMusicNoteRunning(Boolean(bgMusic.player && bgMusic.playing));
+            document.getElementById('music-indicator')
+                ?.setAttribute('aria-hidden', String(!(bgMusic.player && bgMusic.playing)));
+            document.querySelectorAll('.board-np-btn.bg-close, .board-np-btn.bg-open')
+                .forEach(button => { button.hidden = !bgMusic.player; });
+        }
+
+        function closeBackgroundMusic(reason = '') {
+            if (!bgMusic.player && !bgMusic.timer && !bgMusic.videoId) return;
+            if (reason) console.info(`Background music closed: ${reason}`);
+            clearInterval(bgMusic.timer);
+            try { bgMusic.player?.destroy(); } catch (error) { /* the frame may already be gone */ }
+            document.getElementById('bg-music-container').innerHTML = '';
+            Object.assign(bgMusic, { player: null, playing: false, videoId: '', listId: '', fallbackUrl: '', timer: 0,
+                                     strikes: 0, failures: 0, lastVideoId: '', queueLength: 0 });
+            bgMusic.titles.clear();
+            bgMusic.baseline.clear();
+            syncBackgroundMusicUi();
+            setTimeout(fetchNowPlaying, 500);
+        }
+
+        function openBackgroundMusicUrl() {
+            const url = backgroundMusicTrackUrl() || bgMusic.fallbackUrl;
+            if (url) window.open(url, '_blank', 'noopener');
+            closeBackgroundMusic('opened in a tab');   // the tab takes over, so the hidden player stops
+        }
+
+        function noteBackgroundMusicTrack() {
+            const player = bgMusic.player;
+            if (!player?.getVideoData) return;
+            const data = player.getVideoData();
+            if (data?.title) bgMusic.titles.add(normalizeSongText(data.title));
+            if (data?.video_id && data.video_id !== bgMusic.lastVideoId) {
+                bgMusic.lastVideoId = data.video_id;
+                bgMusic.graceUntil = Date.now() + BG_MUSIC_GRACE_MS;
+            }
+        }
+
+        // Is this Windows media session the hidden player itself?
+        function isBackgroundMusicSession(session) {
+            const player = bgMusic.player;
+            if (!player) return false;
+            const title = normalizeSongText(session.title);
+            const tabTitle = normalizeSongText(document.title);
+            if (title && (title === tabTitle || [...bgMusic.titles].some(known => known && (known === title
+                || (known.length >= 3 && title.includes(known)) || (title.length >= 3 && known.includes(title)))))) return true;
+            const duration = player.getDuration?.();
+            const position = player.getCurrentTime?.();
+            return Number.isFinite(session.duration) && Number.isFinite(duration) && Math.abs(session.duration - duration) <= 2
+                && Number.isFinite(session.position) && Number.isFinite(position) && Math.abs(session.position - position) <= 5;
+        }
+
+        // Closes the background music when some other media starts playing after it.
+        function evaluateBackgroundMusic(data) {
+            if (!bgMusic.player) return;
+            const sessions = Array.isArray(data?.sessions) ? data.sessions : (data?.active ? [data] : []);
+            const playingKeys = new Set();
+            const foreign = [];
+            sessions.forEach(session => {
+                if (session.status !== 'playing') return;
+                const key = sessionKey(session);
+                playingKeys.add(key);
+                if (bgMusic.baseline.has(key) || isBackgroundMusicSession(session)) return;
+                foreign.push(session);
+            });
+            // Media that was already playing at the start only counts as "new" again once it has stopped and resumed.
+            [...bgMusic.baseline].forEach(key => { if (!playingKeys.has(key)) bgMusic.baseline.delete(key); });
+            if (foreign.length && Date.now() >= bgMusic.graceUntil) {
+                if (++bgMusic.strikes >= BG_MUSIC_STRIKES) closeBackgroundMusic(`other media started (${foreign[0].app}: ${foreign[0].title})`);
+            } else {
+                bgMusic.strikes = 0;
+            }
+        }
+
+        function controlBackgroundMusic(action, position = null) {
+            const player = bgMusic.player;
+            if (!player) return false;
+            if (action === 'play_pause') {
+                if (player.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+            } else if (action === 'next') {
+                player.nextVideo();
+            } else if (action === 'previous') {
+                player.previousVideo();
+            } else if (action === 'seek' && Number.isFinite(position)) {
+                player.seekTo(position, true);
+            }
+            return true;
+        }
+
+        // Starts a song in the hidden player. Returns false when it cannot (no Now Playing card to stop it with).
+        function playMusicInBackground(track, album) {
+            if (!activeBoardCards().some(card => card.typeId === 'now-playing')) return false;
+            const videoId = getYouTubeVideoId(track.url);
+            if (!videoId) return false;
+            const listId = getYouTubePlaylistId(track.url) || '';
+            // The queue is the album's own songs, so playback starts at the picked one (a playlist embed would always
+            // start at its first song) and previous / next walk the album.
+            const queue = (album?.tracks || []).map(item => getYouTubeVideoId(item.url)).filter(Boolean);
+            const queueIndex = Math.max(0, queue.indexOf(videoId));
+            const baseline = new Set();
+            (Array.isArray(nowPlayingData?.sessions) ? nowPlayingData.sessions : (nowPlayingData?.active ? [nowPlayingData] : []))
+                .forEach(session => { if (session.status === 'playing') baseline.add(sessionKey(session)); });
+
+            closeBackgroundMusic();
+            bgMusic.videoId = videoId;
+            bgMusic.listId = listId;
+            bgMusic.queueLength = queue.length > 1 ? queue.length : 0;
+            bgMusic.fallbackUrl = track.url;
+            bgMusic.baseline = baseline;
+            bgMusic.graceUntil = Date.now() + BG_MUSIC_GRACE_MS;
+            bgMusic.titles.add(normalizeSongText(track.name));
+            const container = document.getElementById('bg-music-container');
+            const target = document.createElement('div');
+            container.appendChild(target);
+
+            loadYouTubeIframeApi().then(YT => {
+                if (!target.isConnected || bgMusic.videoId !== videoId) return;
+                const playerVars = { autoplay: 1, controls: 0, playsinline: 1, rel: 0, cc_load_policy: 0 };
+                if (window.location.origin !== 'null') playerVars.origin = window.location.origin;
+                bgMusic.player = new YT.Player(target, {
+                    width: 200,
+                    height: 200,
+                    videoId,
+                    playerVars,
+                    events: {
+                        onReady: event => {
+                            event.target.unMute();
+                            if (queue.length > 1) event.target.loadPlaylist({ playlist: queue, index: queueIndex, startSeconds: 0 });
+                            else event.target.playVideo();
+                            bgMusic.timer = setInterval(noteBackgroundMusicTrack, 1500);
+                            syncBackgroundMusicUi();
+                        },
+                        onStateChange: event => {
+                            bgMusic.playing = event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.BUFFERING;
+                            if (event.data === YT.PlayerState.PLAYING) { bgMusic.failures = 0; noteBackgroundMusicTrack(); }
+                            syncBackgroundMusicUi();
+                            setTimeout(fetchNowPlaying, 600);
+                        },
+                        onError: event => {
+                            // 2 = bad id; 5 = player error; 100, 101, 150 = removed, private or not embeddable.
+                            if (bgMusic.queueLength && event.data !== 2 && ++bgMusic.failures <= 3) { event.target.nextVideo(); return; }
+                            console.warn('Background music could not play, opening YT Music instead (error', event.data, ')');
+                            window.open(track.url, '_blank', 'noopener');
+                            closeBackgroundMusic('not playable in the embedded player');
+                        }
+                    }
+                });
+                syncBackgroundMusicUi();
+            }).catch(error => {
+                console.error(error);
+                window.open(track.url, '_blank', 'noopener');
+                closeBackgroundMusic('player API unavailable');
+            });
+            return true;
+        }
+
         function getNowPlayingEndpoint() {
             return window.location.protocol === 'file:' ? 'http://127.0.0.1:8787' : window.location.origin;
         }
@@ -4761,6 +5089,10 @@
                     position: currentNowPlayingPosition(),
                     status: data.status === 'playing' ? 'paused' : 'playing'
                 });
+            }
+            if (bgMusic.player && controlBackgroundMusic(action, position)) {   // the hidden player is the source
+                setTimeout(fetchNowPlaying, 600);
+                return;
             }
             try {
                 const response = await fetch(new URL('/media-control', getNowPlayingEndpoint()), {
@@ -4920,10 +5252,17 @@
             const nextButton = createNowPlayingButton('next', 'Next track', () => sendNowPlayingControl('next'));
             nextButton.innerHTML = NOW_PLAYING_ICONS.next;
             [previousButton, playButton, nextButton].forEach(button => { button.disabled = true; });
-            controls.append(previousButton, playButton, nextButton);
+            // Only while the hidden YT music player runs: X (left) closes it, the arrow (right) opens the song in a tab.
+            const closeMusicButton = createNowPlayingButton('bg-close', 'Close background music', () => closeBackgroundMusic('closed by the user'));
+            closeMusicButton.innerHTML = NOW_PLAYING_EXTRA_ICONS.close;
+            const openMusicButton = createNowPlayingButton('bg-open', 'Open this song in YT Music', openBackgroundMusicUrl);
+            openMusicButton.innerHTML = NOW_PLAYING_EXTRA_ICONS.open;
+            closeMusicButton.hidden = openMusicButton.hidden = true;
+            controls.append(closeMusicButton, previousButton, playButton, nextButton, openMusicButton);
 
             panel.append(art, scrim, info, track, times, controls);
             element.appendChild(panel);
+            syncBackgroundMusicUi();
         }
 
         // ---- YT Music cover art ----
@@ -5150,6 +5489,7 @@
             const active = Boolean(data?.active);
             const playing = active && data.status === 'playing';
             if (isYouTubeMusicSource(data) || shelfHandoffActive(data)) resolveNowPlayingArt(data);
+            evaluateBackgroundMusic(data);
 
             activeBoardCards().filter(card => card.typeId === 'now-playing').forEach(card => {
                 const element = document.querySelector(`[data-card-id="${card.id}"]`);
@@ -5166,10 +5506,13 @@
 
                 applyNowPlayingCover(panel);
 
-                const [previousButton, playButton, nextButton] = panel.querySelectorAll('.board-np-btn');
-                previousButton.disabled = !(active && data.canPrevious);
-                nextButton.disabled = !(active && data.canNext);
-                playButton.disabled = !(active && data.canPlayPause);
+                const previousButton = panel.querySelector('.board-np-btn.previous');
+                const playButton = panel.querySelector('.board-np-btn.play');
+                const nextButton = panel.querySelector('.board-np-btn.next');
+                const ownPlayer = Boolean(bgMusic.player);   // the hidden player answers its own controls
+                previousButton.disabled = ownPlayer ? !bgMusic.queueLength : !(active && data.canPrevious);
+                nextButton.disabled = ownPlayer ? !bgMusic.queueLength : !(active && data.canNext);
+                playButton.disabled = ownPlayer ? false : !(active && data.canPlayPause);
                 playButton.innerHTML = playing ? NOW_PLAYING_ICONS.pause : NOW_PLAYING_ICONS.play;
                 playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
                 playButton.title = playing ? 'Pause' : 'Play';
@@ -5205,7 +5548,7 @@
         }
 
         async function fetchNowPlaying() {
-            if (isNowPlayingLoading || !activeBoardCards().some(card => card.typeId === 'now-playing')) return;
+            if (isNowPlayingLoading || (!bgMusic?.player && !activeBoardCards().some(card => card.typeId === 'now-playing'))) return;
             isNowPlayingLoading = true;
             try {
                 const response = await fetch(new URL('/media-session', getNowPlayingEndpoint()));
@@ -5874,9 +6217,10 @@
                         button.title = track.duration ? `${track.name} (${track.duration})` : track.name;
                         number.textContent = String(track.number);
                         text.textContent = track.name;
-                        // Songs stream from YouTube Music: choosing one opens its link in a new tab.
+                        // Songs stream from YouTube Music: choosing one plays it in a hidden background player (stopped
+                        // from the Now Playing card). Without a Now Playing card to stop it, the link opens in a tab as before.
                         button.addEventListener('click', () => {
-                            if (track.url) window.open(track.url, '_blank', 'noopener');
+                            if (track.url && !playMusicInBackground(track, album)) window.open(track.url, '_blank', 'noopener');
                             rememberShelfPlay(album, track);   // the Now Playing card gets this album's cover
                             setCursor(index, childIndex);
                         });
