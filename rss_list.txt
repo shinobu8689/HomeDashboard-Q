@@ -1,9 +1,0 @@
-https://figsoku.net/category/出荷情報/feed
-https://figsoku.net/category/23/プライズ/feed
-https://figsoku.net/category/イベント/feed
-https://figsoku.net/category/4/feed
-https://figsoku.net/category/8/feed
-https://figsoku.net/category/6/feed
-https://figsoku.net/category/13/feed
-https://figsoku.net/category/17/feed
-https://ascii.jp/rss.xml
