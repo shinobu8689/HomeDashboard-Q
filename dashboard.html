@@ -2769,6 +2769,46 @@
             justify-content: space-between;
         }
 
+        /* RSS (Figsoku): the title sits in the details row (beside the QR code), so it takes the row's width. */
+        .rss-image-body .board-card-rss-banner-text:has(.board-card-rss-banner-title.is-in-details) {
+            flex: 1 1 auto;
+        }
+
+        /* RSS (Figsoku) 2x1: the title gets the whole free area of the text column (full width, as many lines
+           as fit); the date and QR code sit together on the bottom row beneath it. */
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) {
+            display: grid;
+            flex: 1 1 0;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-rows: minmax(0, 1fr) auto;
+            align-items: end;
+            column-gap: 2cqw;
+            row-gap: 1.2cqw;
+        }
+
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-text:has(.is-in-details) {
+            display: contents;
+        }
+
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-title.is-in-details {
+            grid-column: 1 / -1;
+            grid-row: 1;
+            align-self: start;
+            min-height: 0;
+            font-size: 3.9cqw;
+            -webkit-line-clamp: 4;
+        }
+
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) .board-card-rss-banner-date {
+            grid-column: 1;
+            grid-row: 2;
+        }
+
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) .board-card-rss-qr {
+            grid-column: 2;
+            grid-row: 2;
+        }
+
         /* 2x1: picture on the left, text block on the right (the layout of the RSS feed banner). */
         .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-title {
             -webkit-line-clamp: 3;
@@ -9706,7 +9746,10 @@
             return { backdrop, thumb };
         }
 
-        function createRSSBannerCopy(item, index, feedTitle, emptyMessage) {
+        // options.titleInDetails (RSS Figsoku): no summary and no headline row above; the title takes the
+        // summary's place beside the QR code, which leaves more room for the picture.
+        function createRSSBannerCopy(item, index, feedTitle, emptyMessage, options = {}) {
+            const titleInDetails = options.titleInDetails === true;
             const copy = document.createElement('div');
             copy.className = 'board-card-rss-banner-copy';
 
@@ -9746,14 +9789,19 @@
             } else {
                 title.textContent = item.title;
             }
-            headline.append(dot, title);
-            copy.appendChild(headline);
+            if (!titleInDetails) {
+                headline.append(dot, title);
+                copy.appendChild(headline);
+            }
 
             const details = document.createElement('div');
             details.className = 'board-card-rss-banner-details';
             const text = document.createElement('div');
             text.className = 'board-card-rss-banner-text';
-            if (item.summary) {
+            if (titleInDetails) {
+                title.classList.add('is-in-details');
+                text.appendChild(title);
+            } else if (item.summary) {
                 const summary = document.createElement('p');
                 summary.className = 'board-card-rss-banner-summary';
                 summary.textContent = item.summary;
@@ -9847,7 +9895,7 @@
                 square.appendChild(picture);
                 body.appendChild(square);
             }
-            body.appendChild(createRSSBannerCopy(item, itemIndex, rssHeading(card, item), emptyMessage));
+            body.appendChild(createRSSBannerCopy(item, itemIndex, rssHeading(card, item), emptyMessage, { titleInDetails: card.typeId === 'rss-figsoku' }));
             view.appendChild(body);
             return view;
         }
