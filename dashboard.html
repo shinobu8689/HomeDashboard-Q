@@ -175,6 +175,86 @@
             transform-origin: center;
         }
 
+        /* ---- Home Assistant pop-up (tab at the bottom edge) ---- */
+        #ha-tab {
+            position: fixed;
+            left: 50%;
+            bottom: 0;
+            transform: translateX(-50%);
+            width: 360px;
+            height: 18px;
+            z-index: 150;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: none;
+            outline: none;
+        }
+        #ha-tab span {
+            display: block;
+            width: 180px;
+            height: 6px;
+            border-radius: 6px 6px 0 0;
+            background: var(--text-muted);
+            opacity: 0.5;
+            transition: width 0.25s ease, height 0.25s ease, opacity 0.25s ease, background 0.25s ease;
+        }
+        #ha-tab:hover span,
+        #ha-tab:focus-visible span {
+            width: 260px;
+            height: 10px;
+            opacity: 1;
+            background: var(--accent);
+        }
+        #ha-popup {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0);
+            transition: background 0.35s ease;
+        }
+        #ha-popup.open {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.55);
+        }
+        #ha-popup-panel {
+            position: absolute;
+            left: 50%;
+            bottom: 0;
+            width: min(1360px, 92vw);
+            height: calc(var(--vh) * 91);
+            transform: translate(-50%, 102%);
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            background: var(--surface);
+            border: 1px solid rgba(128, 128, 128, 0.25);
+            border-bottom: none;
+            border-radius: 18px 18px 0 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45);
+        }
+        #ha-popup.open #ha-popup-panel {
+            transform: translate(-50%, 0);
+        }
+        #ha-popup-body { flex: 1 1 auto; position: relative; min-height: 0; }
+        #ha-frame { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+        #ha-frame[hidden], #ha-empty[hidden] { display: none; }
+        #ha-empty {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
         .mono { font-family: 'JetBrains Mono', monospace; }
 
         #viewport {
@@ -372,8 +452,8 @@
             left: 50%;
             top: calc(4.55vh + 32px);
             z-index: 51;
-            width: 30px;
-            height: 42px;
+            width: 25px;
+            height: 30px;
             transform: translate(-50%, -50%) scale(0.8);
             color: var(--accent);
             opacity: 0;
@@ -2594,10 +2674,12 @@
             white-space: nowrap;
         }
 
-        /* RSS Image card: centre-cropped square picture beside the banner's text block, over a blurred copy of the picture. */
+        /* RSS (Figsoku) card: centre-cropped square picture beside the banner's text block, over a blurred copy of the picture. */
+        /* The card itself must not clip: the ··· menu is a child of the card and opens past its edges.
+           The picture view below does the clipping (overflow + the card's rounded corners). */
         .board-card.board-card-rss-image {
             padding: 0;
-            overflow: hidden;
+            overflow: visible;
         }
 
         .rss-image-view {
@@ -2664,6 +2746,16 @@
             box-shadow: 0 1.2cqw 4cqw rgba(0,0,0,0.45);
         }
 
+        /* RSS (Figsoku) at 2x2: the picture window is 4:3 for a landscape picture and 3:4 for a portrait one
+           (the card's menu can switch it back to the square). At 2x1 it is always the square. */
+        .rss-image-square.is-landscape {
+            aspect-ratio: 4 / 3;
+        }
+
+        .rss-image-square.is-portrait {
+            aspect-ratio: 3 / 4;
+        }
+
         .rss-image-picture {
             display: block;
             width: 100%;
@@ -2696,6 +2788,7 @@
             flex: 1 1 0;
             height: auto;
             min-height: 0;
+            max-width: 100%;
         }
 
         .board-card.board-card-rss-image.size-2x2 .rss-image-body .board-card-rss-banner-copy {
@@ -2765,7 +2858,8 @@
             flex-direction: column;
             gap: 0.35rem;
             overflow: hidden;
-            padding: clamp(0.45rem, 1vw, 0.85rem);
+            container-type: inline-size;
+            padding: 0;
             border: 1px solid rgba(255,255,255,0.08);
             border-radius: 14px;
             background:
@@ -2781,14 +2875,61 @@
             border-radius: 21px;
         }
 
+        /* The feed banner follows RSS Image's layout: a blurred copy of the picture behind, the picture window on
+           the left and the text block on the right, with RSS Image's padding, gap and text alignment.
+           --rss-feed-thumb-ratio is the window's width as a fraction of its height: 0.5 (a rectangle) by default,
+           1 (RSS Image's full square) when the card's menu has "Square banner image" switched on. */
+        .board-card-rss-banner.is-square-image {
+            --rss-feed-thumb-ratio: 1;
+        }
+
         .board-card-rss-banner-image {
             position: absolute;
-            inset: 0;
+            inset: -12%;
             z-index: 0;
+            width: 124%;
+            height: 124%;
+            object-fit: cover;
+            filter: blur(22px) brightness(0.55) saturate(1.15);
+            transition: opacity 0.45s ease;
+        }
+
+        .board-card-rss-banner-body {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            min-width: 0;
+            min-height: 0;
+            flex: 1;
+            align-items: center;
+            box-sizing: border-box;
+            gap: 3.2cqw;
+            padding: 3.2cqw;
+        }
+
+        .board-card-rss-banner-thumb {
+            position: relative;
+            display: block;
+            flex: none;
+            align-self: stretch;
+            aspect-ratio: var(--rss-feed-thumb-ratio, 0.5);
+            overflow: hidden;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.08);
+            box-shadow: 0 0.4rem 1.2rem rgba(0,0,0,0.45);
+        }
+
+        .board-card-rss-banner-thumb img {
+            display: block;
             width: 100%;
             height: 100%;
             object-fit: cover;
+            object-position: center;
             transition: opacity 0.45s ease;
+        }
+
+        .board-card.panel-card.board-card-rss .board-card-rss-banner-thumb {
+            border-radius: 2.4cqw;
         }
 
         .board-card-rss-banner-content {
@@ -2798,7 +2939,23 @@
             min-width: 0;
             min-height: 0;
             flex: 1;
+            align-self: stretch;
             overflow: hidden;
+        }
+
+        /* RSS Image's text block: stretched to the picture's height, details at the bottom, three-line headline, 16cqw QR. */
+        .board-card-rss-banner .board-card-rss-banner-copy {
+            align-self: stretch;
+            justify-content: space-between;
+        }
+
+        .board-card-rss-banner .board-card-rss-banner-title {
+            -webkit-line-clamp: 3;
+        }
+
+        .board-card.board-card-rss .board-card-rss-banner .board-card-rss-banner-body .board-card-rss-qr {
+            flex-basis: 16cqw;
+            width: 16cqw;
         }
 
         .board-card-rss-banner-copy.is-entering,
@@ -3032,7 +3189,8 @@
 
         .board-media-setting label,
         .board-url-setting label,
-        .board-rss-feed-setting label {
+        .board-rss-feed-setting label,
+        .board-rss-feed-setting .board-rss-feed-label {
             color: var(--text-muted);
             font-size: 0.68rem;
         }
@@ -3069,6 +3227,11 @@
             min-height: 1em;
             color: var(--text-muted);
             font-size: 0.65rem;
+        }
+
+        .board-rss-feed-setting select.board-rss-feed-select {
+            cursor: pointer;
+            text-overflow: ellipsis;
         }
 
         .board-rss-feed-status {
@@ -3459,6 +3622,21 @@
             font-family: 'Inter', sans-serif;
         }
 
+        /* Drop-down lists: the browser draws the open list itself, so give it the dashboard colours
+           (dark list by default, light list in the light theme) instead of white-on-white. */
+        select.settings-input {
+            color-scheme: dark;
+        }
+
+        :root[data-theme="light"] select.settings-input {
+            color-scheme: light;
+        }
+
+        select.settings-input option {
+            background-color: var(--surface);
+            color: var(--text);
+        }
+
         .settings-input:focus {
             border-color: var(--accent);
         }
@@ -3593,6 +3771,86 @@
         .board-card.panel-card.size-1x1:not(.panel-fluid) .board-card-menu-button,
         .board-card.panel-card.size-1x1:not(.panel-fluid) .board-card-menu {
             zoom: 0.5;
+        }
+
+
+        /* ---- Layouts 3 and 4 (Settings > General > Panel page layout) ---- */
+
+        /* 3. Vertical 3x6 board: the 6x3 board turned upright, with the same cell size. The height leaves room for the
+           clock bar above, as the panel pages do, and the width is half of it. The id + attribute selector beats the
+           phone rule for #board-grid above; the phone gap still applies. */
+        #board-grid[data-layout="vertical"] {
+            --vertical-board-height: min(calc(var(--vh) * 90.9 - 116px), 180.4vw, 1400px);
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(6, minmax(0, 1fr));
+            width: calc(var(--vertical-board-height) / 2);
+            height: var(--vertical-board-height);
+            aspect-ratio: 1 / 2;
+        }
+
+        /* 4. Split layout: a fixed 3x3 grid on the top half and the square panel on the bottom half.
+           --split-side is the side of both squares: two squares, the 14px gap and the same top and bottom margins
+           as a full-size panel (4.55vh + 58px each) have to fit the screen height, and each must fit the width. */
+        :root {
+            --split-side: min(calc(var(--vh) * 45.45 - 65px), 90.2vw);
+        }
+
+        #split-board {
+            position: fixed;
+            left: 50%;
+            top: calc(var(--vh) * 4.55 + 58px);
+            z-index: 5;
+            width: var(--split-side);
+            height: var(--split-side);
+            transform: translateX(-50%);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+        }
+
+        body.split-board-visible #split-board {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transition-delay: 0s;
+        }
+
+        /* A panel's menu opens over the grid, so the grid goes behind the pages while one is open. */
+        body.split-panel-menu-open #split-board {
+            z-index: 0;
+        }
+
+        #board-grid[data-layout="split"] {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
+            width: 100%;
+            height: 100%;
+            aspect-ratio: 1 / 1;
+        }
+
+        /* The panel starts under the grid instead of being centred on the page. */
+        body.layout-split .panel-page {
+            align-items: flex-start;
+            padding-top: calc(var(--vh) * 4.55 + 58px + var(--split-side) + 14px);
+        }
+
+        body.layout-split .board-card.panel-card.size-2x2,
+        body.layout-split .panel-add-cell {
+            width: var(--split-side);
+            height: var(--split-side);
+        }
+
+        /* Zoomed 1x1 panels: half the side, scaled up by 2 to fill the same square. */
+        body.layout-split .board-card.panel-card.size-1x1:not(.panel-fluid) {
+            width: calc(var(--split-side) / 2);
+            height: calc(var(--split-side) / 2);
+        }
+
+        body.layout-split .board-card.panel-card.panel-fluid {
+            --panel-side: var(--split-side);
+            width: var(--split-side);
+            height: var(--split-side);
         }
 
         /* ---- Weather and calendar panels: sized from the panel width (cqw) for a 9.7" 4:3 screen seen from 2.5 m.
@@ -3844,7 +4102,7 @@
 
         .board-card.panel-card.board-card-rss .board-card-rss-banner {
             gap: 1.2cqw;
-            padding: 2.4cqw;
+            padding: 0;
             border-radius: 4.6cqw 4.6cqw 3cqw 3cqw;
         }
 
@@ -4001,6 +4259,8 @@
             </svg>
         </div>
 
+        <div id="split-board" aria-label="Fixed 3 by 3 grid shown above every panel page"></div>
+
         <main id="viewport">
             <section class="page" id="page-0" aria-label="Clock bar" data-nav-label="Minimise"></section>
 
@@ -4042,11 +4302,14 @@
                             <div class="settings-panel h-[260px] overflow-y-auto pr-2" data-panel="general">
                                 <div class="settings-group">
                                     <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Layout</p>
-                                    <label class="flex items-center justify-between gap-4 text-sm" for="setting-pages-mode">
-                                        <span>Panel pages layout</span>
-                                        <input id="setting-pages-mode" type="checkbox" role="switch" class="layout-switch">
-                                    </label>
-                                    <p class="text-xs text-[var(--text-muted)] mt-2">Replaces the Glance board with one square panel per page, followed by an add page. The clock bar and big clock pages stay as they are. Applies when you press Save.</p>
+                                    <label class="settings-label" for="setting-layout-mode">Panel page layout</label>
+                                    <select id="setting-layout-mode" class="settings-input">
+                                        <option value="horizontal">1. Horizontal 6x3 layout</option>
+                                        <option value="panels">2. Single panel page layout</option>
+                                        <option value="vertical">3. Vertical 3x6 layout</option>
+                                        <option value="split">4. Vertical 3x3 grid + single panel page layout</option>
+                                    </select>
+                                    <p class="text-xs text-[var(--text-muted)] mt-2" id="layout-mode-description"></p>
                                 </div>
 
                                 <div class="settings-group">
@@ -4069,6 +4332,17 @@
                                         <input id="setting-bg-volume" type="range" min="0" max="100" step="1" value="100" class="w-full accent-[var(--accent)]">
                                     </div>
                                     <p class="text-xs text-[var(--text-muted)] mt-2">Videos loop automatically. YouTube backgrounds play without subtitles and are unmuted by default; local videos start muted. Local paths are served by this dashboard. Leave blank for no background media.</p>
+                                </div>
+
+                                <div class="settings-group">
+                                    <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Home Assistant</p>
+                                    <label class="settings-label" for="setting-ha-url">Home Assistant page URL</label>
+                                    <input id="setting-ha-url" type="text" class="settings-input" placeholder="http://homeassistant.local:8123/lovelace/0">
+                                    <p class="text-xs text-[var(--text-muted)] mt-2">Shown in the pop-up that opens from the tab at the bottom edge of the screen. Leave blank to turn it off. If the page stays blank, Home Assistant may be refusing to be embedded.</p>
+                                    <p class="text-xs text-red-400 mt-2 hidden" id="ha-url-status"></p>
+                                    <label class="settings-label mt-3" for="setting-ha-idle">Close the pop-up after this many idle seconds (0 = never)</label>
+                                    <input id="setting-ha-idle" type="number" min="0" max="3600" step="1" class="settings-input">
+                                    <p class="text-xs text-[var(--text-muted)] mt-2">The dashboard cannot see touches inside the Home Assistant page, so on a touch screen the timer counts from your last touch outside it. While a mouse pointer rests over the page, the timer waits.</p>
                                 </div>
                             </div>
 
@@ -4139,6 +4413,17 @@
         </main>
     </div>
 
+    <div id="ha-tab" role="button" tabindex="0" aria-label="Open Home Assistant" aria-expanded="false"><span></span></div>
+
+    <div id="ha-popup" aria-hidden="true" inert>
+        <div id="ha-popup-panel" role="dialog" aria-label="Home Assistant">
+            <div id="ha-popup-body">
+                <iframe id="ha-frame" title="Home Assistant" allow="fullscreen" referrerpolicy="no-referrer" hidden></iframe>
+                <p id="ha-empty">Set the Home Assistant page URL in Settings &rsaquo; General, then press Save.</p>
+            </div>
+        </div>
+    </div>
+
     <nav id="nav-rail">
         <div class="nav-item" data-page="0">
             <span class="nav-label">Minimise</span>
@@ -4165,13 +4450,31 @@
         let currentPage = 1;
         let totalPages = 4;
         let isScrolling = false;
-        // Panel pages layout (Settings > General). Read early because the page structure depends on it.
-        let pagesMode = false;
-        try {
-            pagesMode = JSON.parse(localStorage.getItem('dashboardSettings'))?.pagesMode === true;
-        } catch (error) {
-            pagesMode = false;
+        // Page layout (Settings > General). Read early because the page structure depends on it.
+        //   horizontal  Glance board, 6 columns x 3 rows
+        //   panels      one square panel per page
+        //   vertical    Glance board, 3 columns x 6 rows
+        //   split       a fixed 3x3 grid on the top half of every page, one square panel per page on the bottom half
+        const LAYOUT_MODES = ['horizontal', 'panels', 'vertical', 'split'];
+        const LAYOUT_DESCRIPTIONS = {
+            horizontal: 'The Glance board as a 6 by 3 grid of cards, on one page.',
+            panels: 'Replaces the Glance board with one square panel per page, followed by an add page. The clock bar and big clock pages stay as they are.',
+            vertical: 'The Glance board as a 3 by 6 grid of cards, for a screen turned upright. It keeps its own cards, separate from the 6 by 3 board.',
+            split: 'Every panel page has the same fixed 3 by 3 grid of cards on its top half, with the square panel on the bottom half. The 3 by 3 grid keeps its own cards; the panels are the same ones as in the single panel page layout.'
+        };
+        function layoutModeFromSettings(saved) {
+            if (saved && LAYOUT_MODES.includes(saved.layoutMode)) return saved.layoutMode;
+            // Settings saved before the drop-down only had an on/off switch.
+            return saved && saved.pagesMode === true ? 'panels' : 'horizontal';
         }
+        let layoutMode = 'horizontal';
+        try {
+            layoutMode = layoutModeFromSettings(JSON.parse(localStorage.getItem('dashboardSettings')));
+        } catch (error) {
+            layoutMode = 'horizontal';
+        }
+        // True when the page list holds one page per panel (single panel page layout and the split layout).
+        let pagesMode = layoutMode === 'panels' || layoutMode === 'split';
         const viewport = document.getElementById('viewport');
         const clockContainer = document.getElementById('clock-container');
         const heroClock = document.getElementById('hero-clock');
@@ -4367,6 +4670,8 @@
             clockContainer.classList.toggle('bar-only', currentPage === 0);
             // Panel pages layout: pages 2 and beyond keep the clock bar but hide the "Q" and the speech indicator.
             document.body.classList.toggle('no-top-bar', pagesMode && currentPage >= 2);
+            // Split layout: the fixed 3x3 grid shows on the panel pages and the add page, not on the clock pages or Settings.
+            document.body.classList.toggle('split-board-visible', layoutMode === 'split' && currentPage >= 2 && currentPage < totalPages - 1);
             if (currentPage === 1) {
                 clockContainer.classList.remove('collapsed');
                 mainClock.classList.add('hidden');
@@ -4400,6 +4705,21 @@
             setTimeout(() => { isScrolling = false; }, 800);
         }, { passive: true });
 
+        // Keys drive the shelf under the mouse pointer; with no pointer over a shelf, single panel mode uses the panel shown.
+        let lastPointer = null;
+        window.addEventListener('pointermove', event => {
+            if (event.pointerType !== 'touch') lastPointer = { x: event.clientX, y: event.clientY };
+        }, { passive: true });
+        document.documentElement.addEventListener('mouseleave', () => { lastPointer = null; });
+
+        function getKeyShelf() {
+            const selector = '.board-manga-shelf, .board-album-shelf';
+            // Looked up at key press, so a shelf that re-rendered under a still pointer is still found.
+            const hovered = lastPointer ? document.elementFromPoint(lastPointer.x, lastPointer.y)?.closest(selector) : null;
+            if (hovered) return hovered;
+            return pagesMode ? getPageElements()[currentPage]?.querySelector(selector) : null;
+        }
+
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && (openBoardMenuId !== null || openBoardCell !== null || panelAddMenuOpen)) {
                 closeBoardMenu();
@@ -4419,13 +4739,22 @@
                 return;
             }
             if (isDotOnlyPage(currentPage)) return;
-            // Single panel mode: Left / Right step the manga shelf on the panel being shown.
-            if (pagesMode && !isEditableTarget && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+            // Left / Right step the shelf under the mouse (or the panel shown, in single panel mode).
+            if (!isEditableTarget && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
                 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-                const shelf = getPageElements()[currentPage]?.querySelector('.board-manga-shelf, .board-album-shelf');
+                const shelf = getKeyShelf();
                 if (shelf && typeof shelf.moveShelf === 'function') {
                     e.preventDefault();
                     shelf.moveShelf(e.key === 'ArrowRight' ? 1 : -1);
+                    return;
+                }
+            }
+            // Enter acts as a click on the selected item of the shelf under the mouse (or the panel shown).
+            if (!isEditableTarget && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === 'Enter') {
+                const shelf = getKeyShelf();
+                if (shelf && typeof shelf.activateShelf === 'function') {
+                    e.preventDefault();   // also stops a focused button from clicking a second time
+                    if (!e.repeat) shelf.activateShelf();
                     return;
                 }
             }
@@ -4446,8 +4775,14 @@
             if (touchStartY - touchEndY < -50) goToPage(currentPage - 1);
         });
 
-        const BOARD_COLUMNS = 6;
-        const BOARD_ROWS = 3;
+        // The board's size and where it is saved depend on the layout. applyBoardGeometry() sets these.
+        const BOARD_LAYOUTS = {
+            horizontal: { columns: 6, rows: 3, storageKey: 'dashboardBoard', label: '6 by 3 info card grid' },
+            vertical: { columns: 3, rows: 6, storageKey: 'dashboardBoardVertical', label: '3 by 6 info card grid' },
+            split: { columns: 3, rows: 3, storageKey: 'dashboardBoardTop', label: '3 by 3 info card grid' }
+        };
+        let BOARD_COLUMNS = 6;
+        let BOARD_ROWS = 3;
         const BOARD_SIZES = [
             { width: 1, height: 1 },
             { width: 2, height: 1 },
@@ -4500,16 +4835,6 @@
                     { width: 2, height: 1 },
                     { width: 2, height: 2 },
                     { width: 2, height: 3 }
-                ]
-            },
-            {
-                id: 'rss-image',
-                label: 'RSS Image',
-                width: 2,
-                height: 2,
-                allowedSizes: [
-                    { width: 2, height: 1 },
-                    { width: 2, height: 2 }
                 ]
             },
             {
@@ -4599,9 +4924,41 @@
                 ]
             }
         ];
-        const BOARD_STORAGE_KEY = 'dashboardBoard';
+        let BOARD_STORAGE_KEY = 'dashboardBoard';
         const boardGrid = document.getElementById('board-grid');
         const boardStatus = document.getElementById('board-status');
+        const splitBoardHost = document.getElementById('split-board');
+
+        // The board grid lives on the Glance page, except in the split layout, where it sits in a fixed host
+        // above the scrolling panel pages so that it stays put while the panels slide underneath.
+        function placeBoardGrid() {
+            if (layoutMode === 'split') {
+                if (boardGrid.parentElement !== splitBoardHost) splitBoardHost.appendChild(boardGrid);
+            } else if (boardGrid.parentElement !== boardPage) {
+                boardPage.insertBefore(boardGrid, boardStatus);
+            }
+        }
+
+        // Sets the board's columns, rows and storage key for the current layout. The panels layout has no board,
+        // so it keeps the 6 by 3 geometry (its saved board is simply left alone).
+        function applyBoardGeometry() {
+            const geometry = BOARD_LAYOUTS[layoutMode] || BOARD_LAYOUTS.horizontal;
+            BOARD_COLUMNS = geometry.columns;
+            BOARD_ROWS = geometry.rows;
+            BOARD_STORAGE_KEY = geometry.storageKey;
+            boardGrid.dataset.layout = BOARD_LAYOUTS[layoutMode] ? layoutMode : 'horizontal';
+            boardGrid.setAttribute('aria-label', geometry.label);
+            document.body.classList.toggle('layout-split', layoutMode === 'split');
+            placeBoardGrid();
+        }
+
+        // While a panel's menu (or the add panel dock) is open in the split layout, the fixed 3x3 grid drops
+        // behind the pages so the menu can open over it.
+        function updateSplitBoardLayer() {
+            const panelMenuOpen = layoutMode === 'split'
+                && (panelAddMenuOpen || panelCards.some(card => card.id === openBoardMenuId));
+            document.body.classList.toggle('split-panel-menu-open', panelMenuOpen);
+        }
         const boardDragPreview = document.createElement('div');
         boardDragPreview.className = 'board-drag-preview';
         boardDragPreview.hidden = true;
@@ -4612,6 +4969,13 @@
         let boardWeatherData = null;
         let rssBannerIntervalId = null;
         let legacyRSSUrl = '';
+        // RSS feeds the cards can choose from: one URL per line in rss_list.txt (see loadRSSFeedList).
+        const RSS_LIST_FILE = 'rss_list.txt';
+        let rssFeedList = [];
+        let rssFeedListStatus = 'loading'; // 'loading' | 'ok' | 'error'
+        let rssFeedListLoadedAt = 0;
+        let rssFeedListRequest = null;
+        const rssFeedTitles = new Map();
         // How many feed items an RSS card keeps. The list shows every one of them (it scrolls);
         // the banner rotates through them all.
         const RSS_MAX_ITEMS = 50;
@@ -4622,22 +4986,35 @@
         const panelCards = [];
         const PANELS_STORAGE_KEY = 'dashboardPanels';
         // Panel types that are laid out for the full panel square (sized from its width) instead of being zoomed up.
-        const PANEL_FLUID_TYPES = ['weather', 'calendar', 'clock-1x1', 'clock-grid', 'system-usage', 'rss', 'rss-image', 'rss-figsoku'];
+        const PANEL_FLUID_TYPES = ['weather', 'calendar', 'clock-1x1', 'clock-grid', 'system-usage', 'rss', 'rss-figsoku'];
         let panelAddMenuOpen = false;
 
         // The cards that are on screen: the Glance board's, or the panel pages' in the panel pages layout.
         function activeBoardCards() {
+            if (layoutMode === 'split') return [...boardCards, ...panelCards];
             return pagesMode ? panelCards : boardCards;
         }
 
         function rerenderCards() {
-            if (pagesMode) renderPanelPages();
-            else renderBoard();
+            if (layoutMode === 'split') {
+                renderBoard();
+                renderPanelPages();
+            } else if (pagesMode) {
+                renderPanelPages();
+            } else {
+                renderBoard();
+            }
         }
 
         function saveActiveLayout() {
-            if (pagesMode) savePanelLayout();
-            else saveBoardLayout();
+            if (layoutMode === 'split') {
+                saveBoardLayout();
+                savePanelLayout();
+            } else if (pagesMode) {
+                savePanelLayout();
+            } else {
+                saveBoardLayout();
+            }
         }
 
         function boardCardFits(cardId, col, row, width, height) {
@@ -5566,14 +5943,22 @@
             }
         }
 
-        function initializeRSSCard(card, rssUrl = '') {
-            card.rssUrl = typeof rssUrl === 'string' ? rssUrl : '';
+        // Accepts a single URL string (older saves) or an array of URLs; returns a de-duplicated array.
+        function normalizeRSSUrls(value) {
+            const list = Array.isArray(value) ? value : (typeof value === 'string' ? [value] : []);
+            return [...new Set(list.filter(item => typeof item === 'string').map(item => item.trim()).filter(Boolean))];
+        }
+
+        function initializeRSSCard(card, rssUrls = []) {
+            card.rssUrls = normalizeRSSUrls(rssUrls);
             card.rssItems = getMockRSSItems();
             card.rssFeedTitle = 'Latest Headlines';
             card.rssBannerIndex = 0;
             card.rssError = '';
             card.rssLoading = false;
             card.rssLoadToken = 0;
+            // RSS feed: false = rectangular banner picture (default), true = full square. RSS (Figsoku): false = 4:3 / 3:4 by the picture's orientation (default), true = square.
+            card.rssSquareImage = card.rssSquareImage === true;
         }
 
         function initializeBoardCalendar(card) {
@@ -5839,6 +6224,21 @@
                 sh = croppedHeight;
             }
             ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        }
+
+        // Mouse wheel over a shelf steps through its list (down = next, up = previous) instead of changing page.
+        function attachShelfWheel(shelf) {
+            let lastStep = 0;
+            shelf.addEventListener('wheel', event => {
+                if (typeof shelf.moveShelf !== 'function') return;
+                event.preventDefault();
+                event.stopPropagation();
+                const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+                const now = performance.now();
+                if (!delta || now - lastStep < 110) return;   // one step per wheel notch, not one per tiny trackpad event
+                lastStep = now;
+                shelf.moveShelf(delta > 0 ? 1 : -1);
+            }, { passive: false });
         }
 
         function createMangaArrow(direction) {
@@ -6135,12 +6535,12 @@
             if (card.albumOpenIndex !== null && (card.albumOpenIndex < 0 || card.albumOpenIndex >= count)) card.albumOpenIndex = null;
             card.albumCursor = { album: clamp(card.albumCursor.album, 0, count - 1), sub: card.albumCursor.sub };
 
-            // An open album is laid out in full: its art, then every song, with a "close" after each 8 songs.
+            // An open album is laid out in full: its art, then every song, with a "close" after each 6 songs.
             const itemLists = albums.map(album => {
                 const items = [];
                 album.tracks.forEach((track, index) => {
                     items.push({ close: false, track });
-                    if ((index + 1) % 8 === 0) items.push({ close: true });
+                    if ((index + 1) % 6 === 0) items.push({ close: true });
                 });
                 return items;
             });
@@ -6386,6 +6786,15 @@
             nextButton.addEventListener('click', () => moveShelf(1));
             shelf.moveShelf = moveShelf;
 
+            // Enter does what clicking the selected item does: open a closed album, play a song, close the album.
+            shelf.activateShelf = () => {
+                normalizeCursor();
+                const cursor = card.albumCursor;
+                if (cursor.sub < 0) openAlbum(cursor.album);
+                else entries[cursor.album].children?.[cursor.sub]?.click();
+            };
+            attachShelfWheel(shelf);
+
             new ResizeObserver(update).observe(shelf);
             update();
         }
@@ -6614,6 +7023,9 @@
             }
             // Lets the page's arrow-key handler drive this shelf (same as the on-screen arrows).
             shelf.moveShelf = move;
+            // Enter does what tapping the open cover does: show or hide its QR code.
+            shelf.activateShelf = () => displayOrder[flip(getSelectedIndex())]?.element.click();
+            attachShelfWheel(shelf);
 
             // Touch swipe: dragging left moves to the next position (like the right arrow),
             // dragging right moves to the previous one. Vertical drags are left to the browser.
@@ -7010,8 +7422,8 @@
             const layout = {
                 version: 1,
                 nextId: nextBoardCardId,
-                cards: boardCards.map(({ id, typeId, col, row, width, height, timezones, rssUrl, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile }) => ({
-                    id, typeId, col, row, width, height, timezones, rssUrl, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile
+                cards: boardCards.map(({ id, typeId, col, row, width, height, timezones, rssUrls, rssSquareImage, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile }) => ({
+                    id, typeId, col, row, width, height, timezones, rssUrls, rssSquareImage, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile
                 }))
             };
             try {
@@ -7033,7 +7445,10 @@
                     return type.defaultTimezones[index];
                 });
             }
-            if (isRSSType(card.typeId)) initializeRSSCard(restoredCard, card.rssUrl);
+            if (isRSSType(card.typeId)) {
+                initializeRSSCard(restoredCard, Array.isArray(card.rssUrls) ? card.rssUrls : card.rssUrl);
+                restoredCard.rssSquareImage = (card.typeId === 'rss' || card.typeId === 'rss-figsoku') && card.rssSquareImage === true;
+            }
             if (card.typeId === 'calendar') initializeBoardCalendar(restoredCard);
             if (card.typeId === 'media') {
                 restoredCard.mediaUrl = typeof card.mediaUrl === 'string' ? card.mediaUrl : '';
@@ -7058,8 +7473,8 @@
             }
         }
 
-        function serializeBoardCard({ id, typeId, col, row, width, height, timezones, rssUrl, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile }) {
-            return { id, typeId, col, row, width, height, timezones, rssUrl, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile };
+        function serializeBoardCard({ id, typeId, col, row, width, height, timezones, rssUrls, rssSquareImage, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile }) {
+            return { id, typeId, col, row, width, height, timezones, rssUrls, rssSquareImage, mediaUrl, url, imagePath, urls, images, shelfPath, shelfAlign, albumFile };
         }
 
         function savePanelLayout() {
@@ -7101,7 +7516,7 @@
                 ...savedIds.map(id => id + 1)
             );
             const usedIds = new Set(boardCards.map(card => card.id));
-            stored.cards.forEach(savedCard => {
+            stored.cards.map(migrateRetiredCardType).forEach(savedCard => {
                 const type = savedCard && typeof savedCard === 'object'
                     ? BOARD_CARD_TYPES.find(item => item.id === savedCard.typeId)
                     : null;
@@ -7128,6 +7543,13 @@
             });
         }
 
+        // RSS Image was merged into RSS feed: its saved cards become RSS feed cards and keep the square picture.
+        function migrateRetiredCardType(savedCard) {
+            return savedCard && typeof savedCard === 'object' && savedCard.typeId === 'rss-image'
+                ? { ...savedCard, typeId: 'rss', rssSquareImage: true }
+                : savedCard;
+        }
+
         function restoreBoardLayout() {
             let stored;
             try {
@@ -7146,7 +7568,7 @@
             }
 
             const restoredIds = new Set();
-            stored.cards.forEach(savedCard => {
+            stored.cards.map(migrateRetiredCardType).forEach(savedCard => {
                 if (!savedCard || typeof savedCard !== 'object') {
                     console.warn('Skipping an invalid saved Glance board card.', savedCard);
                     return;
@@ -7187,9 +7609,16 @@
             });
 
             const maximumId = boardCards.reduce((max, card) => Math.max(max, card.id), 0);
-            nextBoardCardId = Number.isInteger(stored.nextId) && stored.nextId > maximumId
-                ? stored.nextId
-                : maximumId + 1;
+            nextBoardCardId = Math.max(
+                nextBoardCardId,
+                Number.isInteger(stored.nextId) && stored.nextId > maximumId ? stored.nextId : maximumId + 1,
+                ...panelCards.map(card => card.id + 1)
+            );
+            // In the split layout the board and the panels are on screen together and share one id counter.
+            const panelIds = new Set(panelCards.map(card => card.id));
+            boardCards.forEach(card => {
+                if (panelIds.has(card.id)) card.id = nextBoardCardId++;
+            });
         }
 
         function createBoardCard(typeId, placement, size = null, { panel = false } = {}) {
@@ -7228,7 +7657,7 @@
             openBoardMenuId = null;
             panelAddMenuOpen = false;
             rerenderCards();
-            if (isRSSType(card.typeId) && card.rssUrl) loadRSSCard(card);
+            if (isRSSType(card.typeId) && card.rssUrls.length) loadRSSCard(card);
             if (card.typeId === 'system-usage') fetchBoardSystemUsage();
             if (card.typeId === 'now-playing') fetchNowPlaying();
             if (card.typeId === 'album-shelf') loadAlbumShelf(card);
@@ -7316,37 +7745,107 @@
                 });
             } else {
                 if (isRSSType(type?.id)) {
-                    const setting = document.createElement('form');
+                    refreshRSSFeedListIfStale();
+                    const setting = document.createElement('div');
                     setting.className = 'board-rss-feed-setting';
-                    const label = document.createElement('label');
-                    const input = document.createElement('input');
-                    const inputRow = document.createElement('div');
+                    const label = document.createElement('span');
+                    label.className = 'board-rss-feed-label';
+                    label.textContent = card.rssUrls.length > 1 ? 'RSS feeds' : 'RSS feed';
+                    setting.appendChild(label);
+
+                    const makeOption = (value, text, selected = false) => {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = text;
+                        option.selected = selected;
+                        return option;
+                    };
+
+                    // One drop-down per feed already chosen. It lists every feed from the file that no other
+                    // drop-down on this card is using (a feed no longer in the file stays selectable).
+                    card.rssUrls.forEach((feedUrl, index) => {
+                        const row = document.createElement('div');
+                        row.className = 'board-input-row';
+                        const select = document.createElement('select');
+                        select.className = 'settings-input board-rss-feed-select';
+                        select.id = `board-rss-${card.id}-feed-${index}`;
+                        select.setAttribute('aria-label', `RSS feed ${index + 1}`);
+                        const others = new Set(card.rssUrls.filter((_, otherIndex) => otherIndex !== index));
+                        const choices = rssFeedList.filter(url => url === feedUrl || !others.has(url));
+                        if (!choices.includes(feedUrl)) {
+                            select.appendChild(makeOption(feedUrl, `${rssFeedLabel(feedUrl)} (not in ${RSS_LIST_FILE})`, true));
+                        }
+                        choices.forEach(url => select.appendChild(makeOption(url, rssFeedLabel(url), url === feedUrl)));
+                        select.addEventListener('change', () => {
+                            card.rssUrls[index] = select.value;
+                            applyRSSFeeds(card);
+                        });
+
+                        const removeButton = document.createElement('button');
+                        removeButton.type = 'button';
+                        removeButton.className = 'board-card-size-option board-input-load';
+                        removeButton.textContent = '×';
+                        removeButton.title = 'Remove this feed';
+                        removeButton.setAttribute('aria-label', `Remove RSS feed ${index + 1}`);
+                        removeButton.addEventListener('click', () => {
+                            card.rssUrls.splice(index, 1);
+                            applyRSSFeeds(card);
+                        });
+                        row.append(select, removeButton);
+                        setting.appendChild(row);
+                    });
+
+                    // The trailing drop-down: picks the first feed, then each extra one.
+                    const available = rssFeedList.filter(url => !card.rssUrls.includes(url));
+                    const newRow = document.createElement('div');
+                    newRow.className = 'board-input-row';
+                    const newSelect = document.createElement('select');
+                    newSelect.className = 'settings-input board-rss-feed-select';
+                    newSelect.id = `board-rss-${card.id}-feed-new`;
+                    newSelect.setAttribute('aria-label', card.rssUrls.length ? 'Add another RSS feed' : 'Choose an RSS feed');
+                    newSelect.appendChild(makeOption('', card.rssUrls.length ? '— New RSS —' : '— Choose RSS —', true));
+                    available.forEach(url => newSelect.appendChild(makeOption(url, rssFeedLabel(url))));
+                    newSelect.disabled = available.length === 0;
+                    newSelect.addEventListener('change', () => {
+                        if (!newSelect.value) return;
+                        card.rssUrls.push(newSelect.value);
+                        applyRSSFeeds(card);
+                    });
+                    newRow.appendChild(newSelect);
+                    setting.appendChild(newRow);
+
                     const status = document.createElement('span');
-                    const saveButton = document.createElement('button');
-                    const inputId = `board-rss-${card.id}-url`;
-                    label.htmlFor = inputId;
-                    label.textContent = 'RSS feed URL';
-                    input.id = inputId;
-                    input.type = 'url';
-                    input.className = 'settings-input board-rss-feed-input';
-                    input.placeholder = 'https://example.com/feed.xml';
-                    input.value = card.rssUrl;
-                    input.setAttribute('aria-label', 'RSS feed URL');
-                    inputRow.className = 'board-input-row';
-                    inputRow.appendChild(input);
                     status.className = 'board-rss-feed-status';
                     status.setAttribute('role', 'status');
-                    status.textContent = card.rssMenuStatus || '';
-                    saveButton.type = 'submit';
-                    saveButton.className = 'board-card-size-option board-input-load';
-                    saveButton.textContent = 'Load';
-                    inputRow.appendChild(saveButton);
-                    setting.addEventListener('submit', event => {
-                        event.preventDefault();
-                        saveRSSCardFeed(card, input.value, status);
-                    });
-                    setting.append(label, inputRow, status);
+                    if (rssFeedListStatus === 'error') {
+                        status.textContent = `Could not read ${RSS_LIST_FILE}`;
+                    } else if (rssFeedListStatus === 'ok' && !rssFeedList.length) {
+                        status.textContent = `${RSS_LIST_FILE} has no feed URLs`;
+                    } else {
+                        status.textContent = card.rssMenuStatus || '';
+                    }
+                    setting.appendChild(status);
                     menu.appendChild(setting);
+                    const divider = document.createElement('div');
+                    divider.className = 'board-card-menu-divider';
+                    menu.appendChild(divider);
+                }
+
+                if (type?.id === 'rss' || (type?.id === 'rss-figsoku' && card.height !== 1)) {
+                    const squareToggle = document.createElement('button');
+                    squareToggle.type = 'button';
+                    squareToggle.className = 'board-card-size-option';
+                    squareToggle.textContent = type.id === 'rss-figsoku' ? 'Square picture' : 'Square banner image';
+                    squareToggle.title = type.id === 'rss-figsoku'
+                        ? 'Show the picture as a square instead of 4:3 / 3:4'
+                        : 'Show the banner picture as a full square instead of a rectangle';
+                    squareToggle.setAttribute('aria-pressed', String(card.rssSquareImage === true));
+                    squareToggle.addEventListener('click', () => {
+                        card.rssSquareImage = card.rssSquareImage !== true;
+                        saveActiveLayout();
+                        rerenderCards();
+                    });
+                    menu.appendChild(squareToggle);
                     const divider = document.createElement('div');
                     divider.className = 'board-card-menu-divider';
                     menu.appendChild(divider);
@@ -7673,9 +8172,10 @@
             removeOption.className = 'board-card-size-option board-card-remove-option';
             removeOption.textContent = panel ? 'Remove panel' : 'Remove card';
             removeOption.addEventListener('click', () => {
-                const cardIndex = activeBoardCards().findIndex(item => item.id === card.id);
+                const ownCards = panel ? panelCards : boardCards;
+                const cardIndex = ownCards.findIndex(item => item.id === card.id);
                 if (cardIndex === -1) return;
-                activeBoardCards().splice(cardIndex, 1);
+                ownCards.splice(cardIndex, 1);
                 openBoardMenuId = null;
                 saveActiveLayout();
                 rerenderCards();
@@ -7707,7 +8207,6 @@
                 'system-usage': svg(card(14, 22, 132, 56)
                     + [0, 1, 2].map(n => `<rect x="26" y="${34 + n * 14}" width="108" height="6" rx="3" fill="${f(0.12)}"/><rect x="26" y="${34 + n * 14}" width="${[70, 46, 88][n]}" height="6" rx="3" fill="${f(0.7)}"/>`).join('')),
                 'rss': svg(card(18, 6, 124, 88) + [0, 1, 2, 3].map(n => `<rect x="28" y="${16 + n * 19}" width="14" height="14" rx="3" fill="${f(0.18)}"/>` + lines(48, 17 + n * 19, [80, 52], 7, 0.35)).join('')),
-                'rss-image': svg(card(18, 6, 124, 88) + `<rect x="26" y="14" width="108" height="46" rx="6" fill="${f(0.14)}"/><path d="M26 54l30-22 26 16 18-12 34 22v6H26z" fill="${f(0.2)}"/>` + lines(28, 70, [96, 60], 9, 0.35)),
                 'rss-figsoku': svg(card(18, 6, 124, 88) + `<rect x="26" y="14" width="108" height="56" rx="6" fill="${f(0.14)}"/><circle cx="62" cy="34" r="8" fill="${f(0.25)}"/><path d="M26 64l36-22 28 16 18-10 26 16v6H26z" fill="${f(0.2)}"/>`
                     + [0, 1, 2].map(n => `<circle cx="${72 + n * 8}" cy="82" r="2.5" fill="${f(n === 0 ? 0.9 : 0.3)}"/>`).join('')),
                 'calendar': svg(card(30, 8, 100, 84) + text(80, 26, 9, 'NOVEMBER', 0.7, 'middle')
@@ -7766,7 +8265,7 @@
 
         // Shows, updates or hides the dock to match the open + cell. Called after every board render.
         function syncAddDock() {
-            const boardOpen = !pagesMode && openBoardCell;
+            const boardOpen = layoutMode !== 'panels' && openBoardCell;
             const panelOpen = pagesMode && panelAddMenuOpen;
             if (!boardOpen && !panelOpen) {
                 addDock.classList.remove('open');
@@ -7919,7 +8418,7 @@
 
             if (card.typeId === 'rss') {
                 renderRSSCard(card, element);
-            } else if (card.typeId === 'rss-image' || card.typeId === 'rss-figsoku') {
+            } else if (card.typeId === 'rss-figsoku') {
                 renderRSSImageCard(card, element);
             } else if (card.typeId === 'calendar') {
                 renderBoardCalendar(card, element);
@@ -8077,20 +8576,29 @@
             updateBoardClocks();
             fitBoardMenus();
             syncAddDock();
+            updateSplitBoardLayer();
         }
 
         function startActiveCardLoaders() {
             activeBoardCards().filter(card => card.typeId === 'manga-shelf' && card.shelfPath).forEach(loadMangaShelf);
             activeBoardCards().filter(card => card.typeId === 'album-shelf').forEach(loadAlbumShelf);
-            activeBoardCards().filter(card => isRSSType(card.typeId) && card.rssUrl).forEach(loadRSSCard);
+            activeBoardCards().filter(card => isRSSType(card.typeId) && card.rssUrls.length).forEach(loadRSSCard);
         }
 
-        // Called when the layout switch is saved in Settings. Stays on the Settings page.
-        function setLayoutMode() {
+        // Called when a different layout is saved in Settings. Stays on the Settings page.
+        // Every card change is saved as it happens, so the board being left is already stored under its own key.
+        function setLayoutMode(mode) {
             openBoardMenuId = null;
             openBoardCell = null;
             panelAddMenuOpen = false;
+            layoutMode = mode;
+            pagesMode = mode === 'panels' || mode === 'split';
+            // Load the board that belongs to the new layout (6x3, 3x6 or the 3x3 grid), each with its own cards.
+            boardCards.length = 0;
+            applyBoardGeometry();
+            restoreBoardLayout();
             if (pagesMode) {
+                if (layoutMode === 'split') renderBoard();
                 renderPanelPages(true);
             } else {
                 rebuildPages(true);
@@ -8123,6 +8631,7 @@
                     addButton.addEventListener('click', () => {
                         const isAlreadyOpen = openBoardCell?.col === col && openBoardCell?.row === row;
                         openBoardMenuId = null;
+                        panelAddMenuOpen = false;
                         openBoardCell = isAlreadyOpen ? null : { col, row };
                         rerenderCards();
                         if (openBoardCell) {
@@ -8187,6 +8696,7 @@
             }
             fitBoardMenus();
             syncAddDock();
+            updateSplitBoardLayer();
         }
 
         // Keep an open card menu (the "···" popup) fully on screen: shrink and scroll it if it is
@@ -8235,10 +8745,10 @@
             }
         });
 
+        applyBoardGeometry();
         restoreBoardLayout();
         restorePanelLayout();
-        if (pagesMode) renderPanelPages();
-        else renderBoard();
+        rerenderCards();
         updateBoardClocks();
         setInterval(updateBoardClocks, 1000);
         fetchBoardSystemUsage();
@@ -8260,7 +8770,9 @@
             announcementSpeaker: 1,
             announcementReadRss: false,
             announcementRssUrl: '',
-            pagesMode: false
+            layoutMode: 'horizontal',
+            haUrl: '',
+            haIdleSeconds: 20
         };
 
         const ANNOUNCEMENT_SPEAKER_IDS = [1, 47, 48, 49, 50, 14, 8, 118, 119, 120, 121];
@@ -8288,7 +8800,11 @@
                     announcementRssUrl: typeof savedSettings.announcementRssUrl === 'string'
                         ? savedSettings.announcementRssUrl
                         : DEFAULT_SETTINGS.announcementRssUrl,
-                    pagesMode: savedSettings.pagesMode === true,
+                    layoutMode: layoutModeFromSettings(savedSettings),
+                    haUrl: typeof savedSettings.haUrl === 'string' ? savedSettings.haUrl : DEFAULT_SETTINGS.haUrl,
+                    haIdleSeconds: Number.isFinite(savedSettings.haIdleSeconds) && savedSettings.haIdleSeconds >= 0
+                        ? savedSettings.haIdleSeconds
+                        : DEFAULT_SETTINGS.haIdleSeconds,
                     announcementTimes: Array.isArray(savedSettings.announcementTimes)
                         ? [...new Set(savedSettings.announcementTimes.filter(time =>
                             typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
@@ -8304,8 +8820,8 @@
         if (legacyRSSUrl) {
             const existingRSSCard = boardCards.find(card => card.typeId === 'rss');
             if (existingRSSCard) {
-                if (!existingRSSCard.rssUrl) {
-                    existingRSSCard.rssUrl = legacyRSSUrl;
+                if (!existingRSSCard.rssUrls.length) {
+                    existingRSSCard.rssUrls = normalizeRSSUrls(legacyRSSUrl);
                     saveBoardLayout();
                 }
                 legacyRSSUrl = '';
@@ -8324,12 +8840,15 @@
         }
 
         function populateSettingsForm() {
-            document.getElementById('setting-pages-mode').checked = settings.pagesMode;
+            document.getElementById('setting-layout-mode').value = settings.layoutMode;
+            document.getElementById('layout-mode-description').textContent = `${LAYOUT_DESCRIPTIONS[settings.layoutMode]} Applies when you press Save.`;
             document.getElementById('setting-tz').value = settings.timezone;
             document.getElementById('setting-city').value = settings.city;
             document.getElementById('setting-lat').value = settings.lat;
             document.getElementById('setting-lon').value = settings.lon;
             document.getElementById('setting-bg').value = settings.bgUrl;
+            document.getElementById('setting-ha-url').value = settings.haUrl;
+            document.getElementById('setting-ha-idle').value = settings.haIdleSeconds;
             document.getElementById('setting-bg-muted').checked = settings.bgMuted;
             document.getElementById('setting-bg-volume').value = settings.bgVolume;
             document.getElementById('setting-bg-volume-value').textContent = `${settings.bgVolume}%`;
@@ -8341,6 +8860,10 @@
             document.getElementById('tz-label-preview').textContent = `Header label: ${computeClockLabel(settings.timezone)}`;
         }
         populateSettingsForm();
+
+        document.getElementById('setting-layout-mode').addEventListener('change', (e) => {
+            document.getElementById('layout-mode-description').textContent = `${LAYOUT_DESCRIPTIONS[e.target.value] || ''} Applies when you press Save.`;
+        });
 
         document.getElementById('setting-tz').addEventListener('input', (e) => {
             document.getElementById('tz-label-preview').textContent = `Header label: ${computeClockLabel(e.target.value.trim() || DEFAULT_SETTINGS.timezone)}`;
@@ -8649,6 +9172,28 @@
                 }
             }
 
+            const haStatus = document.getElementById('ha-url-status');
+            let haUrl = document.getElementById('setting-ha-url').value.trim();
+            if (haUrl) {
+                if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(haUrl)) haUrl = `http://${haUrl}`;
+                let parsedHaUrl;
+                try {
+                    parsedHaUrl = new URL(haUrl);
+                } catch (error) {
+                    parsedHaUrl = null;
+                }
+                if (!parsedHaUrl || !['http:', 'https:'].includes(parsedHaUrl.protocol)) {
+                    haStatus.textContent = 'Enter a valid HTTP or HTTPS address for Home Assistant.';
+                    haStatus.classList.remove('hidden');
+                    return;
+                }
+            }
+            haStatus.classList.add('hidden');
+            const haIdleRaw = parseInt(document.getElementById('setting-ha-idle').value, 10);
+            const haIdleSeconds = Number.isFinite(haIdleRaw) && haIdleRaw >= 0 ? Math.min(haIdleRaw, 3600) : DEFAULT_SETTINGS.haIdleSeconds;
+            document.getElementById('setting-ha-idle').value = haIdleSeconds;
+            document.getElementById('setting-ha-url').value = haUrl;
+
             settings = {
                 timezone: document.getElementById('setting-tz').value.trim() || DEFAULT_SETTINGS.timezone,
                 city: document.getElementById('setting-city').value.trim() || DEFAULT_SETTINGS.city,
@@ -8662,14 +9207,19 @@
                 announcementSpeaker: Number(document.getElementById('setting-announcement-speaker').value),
                 announcementReadRss,
                 announcementRssUrl,
-                pagesMode: document.getElementById('setting-pages-mode').checked
+                haUrl,
+                haIdleSeconds,
+                layoutMode: LAYOUT_MODES.includes(document.getElementById('setting-layout-mode').value)
+                    ? document.getElementById('setting-layout-mode').value
+                    : DEFAULT_SETTINGS.layoutMode
             };
             localStorage.setItem('dashboardSettings', JSON.stringify(settings));
-            if (settings.pagesMode !== pagesMode) {
-                pagesMode = settings.pagesMode;
-                setLayoutMode();
+            if (settings.layoutMode !== layoutMode) {
+                setLayoutMode(settings.layoutMode);
             }
             applySettings();
+            syncHomeAssistantFrame();
+            resetHomeAssistantIdle();
             announcementStatus.textContent = 'VOICEVOX announcements use the dashboard timezone.';
             announcementStatus.classList.remove('text-red-400');
 
@@ -8677,6 +9227,129 @@
             msg.style.opacity = '1';
             setTimeout(() => { msg.style.opacity = '0'; }, 1500);
         });
+
+        // ---- Home Assistant pop-up ----
+        // Opens from the tab at the bottom edge: hover (mouse), tap/Enter, or swipe up (touch).
+        // Closes with Esc, a click or tap outside the panel, or after the idle time set in Settings.
+        const haTab = document.getElementById('ha-tab');
+        const haPopup = document.getElementById('ha-popup');
+        const haFrame = document.getElementById('ha-frame');
+        const haEmpty = document.getElementById('ha-empty');
+        let haLoadedUrl = '';
+        let haIsOpen = false;
+        let haHoverTimer = null;
+        let haIdleTimer = null;
+        let haPointerOverFrame = false;
+        let haIgnoreHoverUntil = 0;   // the tab sits under the pointer when the pop-up closes; don't reopen straight away
+
+        function syncHomeAssistantFrame() {
+            const url = (settings.haUrl || '').trim();
+            haFrame.hidden = !url;
+            haEmpty.hidden = !!url;
+            if (!url) {
+                if (haLoadedUrl) haFrame.src = 'about:blank';
+                haLoadedUrl = '';
+            } else if (haIsOpen && haLoadedUrl !== url) {
+                haFrame.src = url;
+                haLoadedUrl = url;
+            }
+        }
+
+        // Idle close. Events inside the (cross-origin) Home Assistant page never reach this page, so the timer is
+        // restarted by activity on the backdrop around the panel, by the pointer entering or leaving the page, and by a click
+        // into it (the first one moves focus). It waits while a mouse pointer rests over the page.
+        function resetHomeAssistantIdle() {
+            clearTimeout(haIdleTimer);
+            const seconds = Number(settings.haIdleSeconds);
+            if (!haIsOpen || !(seconds > 0) || haPointerOverFrame) return;
+            haIdleTimer = setTimeout(closeHomeAssistant, seconds * 1000);
+        }
+
+        function openHomeAssistant() {
+            if (haIsOpen) return;
+            haIsOpen = true;
+            haPopup.removeAttribute('inert');
+            haPopup.setAttribute('aria-hidden', 'false');
+            haTab.setAttribute('aria-expanded', 'true');
+            haPopup.classList.add('open');
+            // The page is loaded on first open (and again if the URL changed), then kept so it opens instantly.
+            syncHomeAssistantFrame();
+            resetHomeAssistantIdle();
+        }
+
+        function closeHomeAssistant() {
+            if (!haIsOpen) return;
+            haIsOpen = false;
+            clearTimeout(haHoverTimer);
+            clearTimeout(haIdleTimer);
+            haPointerOverFrame = false;
+            haIgnoreHoverUntil = Date.now() + 800;
+            haPopup.classList.remove('open');
+            haPopup.setAttribute('aria-hidden', 'true');
+            haPopup.setAttribute('inert', '');
+            haTab.setAttribute('aria-expanded', 'false');
+        }
+
+        // Mouse: hover the tab for a moment.
+        haTab.addEventListener('mouseenter', () => {
+            if (Date.now() < haIgnoreHoverUntil) return;
+            clearTimeout(haHoverTimer);
+            haHoverTimer = setTimeout(openHomeAssistant, 200);
+        });
+        haTab.addEventListener('mouseleave', () => clearTimeout(haHoverTimer));
+        haTab.addEventListener('click', openHomeAssistant);
+        haTab.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openHomeAssistant();
+            }
+        });
+
+        // Touch / pen: swipe up from the tab opens it, a tap does too. A swipe on the tab must not also change the page.
+        let haSwipeStartY = null;
+        haTab.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse') return;
+            haSwipeStartY = event.clientY;
+        });
+        haTab.addEventListener('pointermove', event => {
+            if (haSwipeStartY !== null && haSwipeStartY - event.clientY > 20) {
+                haSwipeStartY = null;
+                openHomeAssistant();
+            }
+        });
+        ['pointerup', 'pointercancel'].forEach(name => haTab.addEventListener(name, () => { haSwipeStartY = null; }));
+
+        ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(name =>
+            haPopup.addEventListener(name, resetHomeAssistantIdle, { passive: true, capture: true }));
+        haFrame.addEventListener('mouseenter', () => {
+            haPointerOverFrame = true;
+            clearTimeout(haIdleTimer);
+        });
+        haFrame.addEventListener('mouseleave', () => {
+            haPointerOverFrame = false;
+            resetHomeAssistantIdle();
+        });
+        window.addEventListener('blur', () => {
+            if (haIsOpen && document.activeElement === haFrame) resetHomeAssistantIdle();
+        });
+
+        haPopup.addEventListener('click', event => {
+            if (event.target === haPopup) closeHomeAssistant();
+        });
+
+        // Keep the dashboard's own page navigation (wheel, swipe, arrow keys) out of the way while the pop-up is on screen.
+        haPopup.addEventListener('wheel', event => event.stopPropagation(), { passive: true });
+        [haTab, haPopup].forEach(el => {
+            el.addEventListener('touchstart', event => event.stopPropagation(), { passive: true });
+            el.addEventListener('touchend', event => event.stopPropagation(), { passive: true });
+        });
+        window.addEventListener('keydown', event => {
+            if (!haIsOpen) return;
+            event.stopImmediatePropagation();
+            if (event.key === 'Escape') closeHomeAssistant();
+        }, true);
+
+        syncHomeAssistantFrame();
 
         function getTimeParts(tz) {
             const now = new Date();
@@ -8909,6 +9582,62 @@
             }).format(date);
         }
 
+        // rss_list.txt: one RSS URL per line. Blank lines and lines starting with # are ignored.
+        function parseRSSFeedList(text) {
+            const urls = [];
+            String(text).replace(/^\uFEFF/, '').split(/\r?\n/).forEach(line => {
+                const value = line.trim();
+                if (!value || value.startsWith('#')) return;
+                try {
+                    const parsed = new URL(value);
+                    if (['http:', 'https:'].includes(parsed.protocol) && !urls.includes(value)) urls.push(value);
+                } catch (error) {
+                    console.warn(`Skipping an invalid line in ${RSS_LIST_FILE}:`, value);
+                }
+            });
+            return urls;
+        }
+
+        // Reads rss_list.txt from the same place the page is served from (the local server when opened as file://).
+        async function loadRSSFeedList() {
+            if (rssFeedListRequest) return rssFeedListRequest;
+            rssFeedListRequest = (async () => {
+                const previous = JSON.stringify(rssFeedList) + rssFeedListStatus;
+                try {
+                    const origin = window.location.protocol === 'file:'
+                        ? 'http://127.0.0.1:8787'
+                        : window.location.origin;
+                    const response = await fetch(new URL(RSS_LIST_FILE, `${origin}/`), { cache: 'no-store' });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    rssFeedList = parseRSSFeedList(await response.text());
+                    rssFeedListStatus = 'ok';
+                } catch (error) {
+                    console.error(`Could not read ${RSS_LIST_FILE}:`, error);
+                    rssFeedListStatus = 'error';
+                }
+                rssFeedListLoadedAt = Date.now();
+                rssFeedListRequest = null;
+                if (previous !== JSON.stringify(rssFeedList) + rssFeedListStatus) rerenderCards();
+            })();
+            return rssFeedListRequest;
+        }
+
+        function refreshRSSFeedListIfStale() {
+            if (!rssFeedListRequest && Date.now() - rssFeedListLoadedAt > 15000) loadRSSFeedList();
+        }
+
+        // Drop-down text for a feed: its title once it has been loaded, otherwise the address without https://.
+        function rssFeedLabel(feedUrl) {
+            const title = rssFeedTitles.get(feedUrl);
+            const plain = feedUrl.replace(/^https?:\/\//i, '');
+            return title ? `${title} (${plain})` : plain;
+        }
+
+        // A card showing several feeds names each headline's own feed instead of one shared title.
+        function rssHeading(card, item) {
+            return card.rssUrls.length > 1 && item?.site ? item.site : card.rssFeedTitle;
+        }
+
         function getRSSProxyUrl(feedUrl) {
             const proxyOrigin = window.location.protocol === 'file:'
                 ? 'http://127.0.0.1:8787'
@@ -8934,24 +9663,47 @@
             }
         }
 
-        function createRSSBanner(item, index, feedTitle, emptyMessage) {
+        function createRSSBanner(item, index, feedTitle, emptyMessage, { square = false } = {}) {
             const banner = document.createElement('div');
-            banner.className = 'board-card-rss-banner';
+            banner.className = `board-card-rss-banner${square ? ' is-square-image' : ''}`;
+            const body = document.createElement('div');
+            body.className = 'board-card-rss-banner-body';
             const content = document.createElement('div');
             content.className = 'board-card-rss-banner-content';
             const copy = createRSSBannerCopy(item, index, feedTitle, emptyMessage);
             content.appendChild(copy);
-            banner.appendChild(content);
+            body.appendChild(content);
+            banner.appendChild(body);
 
             if (item?.thumbnail) {
-                const image = document.createElement('img');
-                image.className = 'board-card-rss-banner-image';
-                image.src = item.thumbnail;
-                image.alt = '';
-                image.addEventListener('error', () => image.remove());
-                banner.prepend(image);
+                const { backdrop, thumb } = createRSSBannerPictures(item);
+                banner.prepend(backdrop);
+                body.prepend(thumb);
             }
             return banner;
+        }
+
+        // The blurred backdrop and the picture window on the left of the feed banner.
+        function createRSSBannerPictures(item) {
+            const backdrop = document.createElement('img');
+            backdrop.className = 'board-card-rss-banner-image';
+            backdrop.src = item.thumbnail;
+            backdrop.alt = '';
+            backdrop.addEventListener('error', () => backdrop.remove());
+
+            const thumb = document.createElement('a');
+            thumb.className = 'board-card-rss-banner-thumb';
+            if (item.link) {
+                thumb.href = item.link;
+                thumb.target = '_blank';
+                thumb.rel = 'noopener noreferrer';
+            }
+            const picture = document.createElement('img');
+            picture.src = item.thumbnail;
+            picture.alt = '';
+            picture.addEventListener('error', () => thumb.remove());
+            thumb.appendChild(picture);
+            return { backdrop, thumb };
         }
 
         function createRSSBannerCopy(item, index, feedTitle, emptyMessage) {
@@ -9030,13 +9782,14 @@
             return copy;
         }
 
-        // Both RSS card types share one feed loader; only the way they draw the items differs.
+        // The RSS card types share one feed loader; only the way they draw the items differs.
         function isRSSType(typeId) {
-            return typeId === 'rss' || typeId === 'rss-image' || typeId === 'rss-figsoku';
+            return typeId === 'rss' || typeId === 'rss-figsoku';
         }
 
-        // RSS Image: the current item's picture cropped square from its centre, beside the same text block as
+        // RSS (Figsoku): the current picture cropped square from its centre, beside the same text block as
         // the RSS feed banner (feed label, headline, summary, QR code, date), over a blurred copy of the picture.
+        // (This was RSS Image's layout; the RSS feed banner now follows it too.)
         function createRSSImageView(card) {
             const items = card.rssItems || [];
             const itemIndex = card.rssBannerIndex % Math.max(items.length, 1);
@@ -9050,7 +9803,7 @@
             const view = document.createElement('div');
             view.className = 'rss-image-view';
 
-            const loadImage = (className, src, onFail) => {
+            const loadImage = (className, src, onFail, onLoad) => {
                 const image = document.createElement('img');
                 let triedOriginal = src === originalUrl;
                 image.className = className;
@@ -9058,6 +9811,7 @@
                 image.alt = '';
                 image.decoding = 'async';
                 image.referrerPolicy = 'no-referrer';
+                if (onLoad) image.addEventListener('load', onLoad);
                 image.addEventListener('error', () => {
                     if (!triedOriginal && originalUrl) {
                         triedOriginal = true;
@@ -9084,11 +9838,16 @@
                     square.target = '_blank';
                     square.rel = 'noopener noreferrer';
                 }
-                const picture = loadImage('rss-image-picture', imageUrl, () => square.remove());
+                const picture = loadImage('rss-image-picture', imageUrl, () => square.remove(), () => {
+                    if (card.typeId !== 'rss-figsoku') return;
+                    rememberFigsokuOrientation(originalUrl, picture);
+                    applyFigsokuOrientation(square, card, originalUrl);
+                });
+                if (card.typeId === 'rss-figsoku') applyFigsokuOrientation(square, card, originalUrl);
                 square.appendChild(picture);
                 body.appendChild(square);
             }
-            body.appendChild(createRSSBannerCopy(item, itemIndex, card.rssFeedTitle, emptyMessage));
+            body.appendChild(createRSSBannerCopy(item, itemIndex, rssHeading(card, item), emptyMessage));
             view.appendChild(body);
             return view;
         }
@@ -9120,6 +9879,24 @@
         }
 
         // Pictures found on the article page; until they arrive (or if there are none) the feed's own thumbnail stands in.
+        // Orientation of each picture seen so far (keyed by its original address), so a card can size its window before the picture loads.
+        const figsokuOrientations = new Map();
+
+        function rememberFigsokuOrientation(src, image) {
+            if (!src || !image?.naturalWidth || !image?.naturalHeight) return;
+            if (figsokuOrientations.size > 500) figsokuOrientations.delete(figsokuOrientations.keys().next().value);
+            figsokuOrientations.set(src, image.naturalWidth >= image.naturalHeight ? 'landscape' : 'portrait');
+        }
+
+        // 4:3 for a landscape picture, 3:4 for a portrait one; no class (the square) when the card is set to square.
+        function applyFigsokuOrientation(frame, card, src) {
+            if (!frame) return;
+            frame.classList.remove('is-landscape', 'is-portrait');
+            if (card.rssSquareImage === true || card.height === 1) return; // 2x1 always keeps the square
+            const orientation = figsokuOrientations.get(src);
+            if (orientation) frame.classList.add(`is-${orientation}`);
+        }
+
         function getFigsokuImages(card, item) {
             const found = card.figArticles?.[item?.link]?.images;
             if (found?.length) return found;
@@ -9146,7 +9923,11 @@
                     state.images = Array.isArray(data.images) ? data.images : [];
                     state.status = 'ready';
                     // Fetch every picture into the proxy's cache and the browser's now, so the carousel never waits.
-                    state.images.forEach(src => { new Image().src = getCachedImageUrl(src); });
+                    state.images.forEach(src => {
+                        const preloaded = new Image();
+                        preloaded.onload = () => rememberFigsokuOrientation(src, preloaded);
+                        preloaded.src = getCachedImageUrl(src);
+                    });
                 })
                 .catch(error => {
                     state.status = 'failed';
@@ -9183,6 +9964,8 @@
             let shownSrc = getCachedImageUrl(src);
             preload.referrerPolicy = 'no-referrer';
             preload.onload = () => {
+                rememberFigsokuOrientation(src, preload);
+                applyFigsokuOrientation(currentPicture.closest('.rss-image-square'), card, src);
                 [currentPicture, currentBackground].forEach(previous => {
                     if (!previous?.isConnected) return;
                     const incoming = previous.cloneNode(false);
@@ -9276,7 +10059,7 @@
             const emptyMessage = card.rssLoading
                 ? 'Loading RSS feed…'
                 : card.rssError || 'No headlines available';
-            element.appendChild(createRSSBanner(item, itemIndex, card.rssFeedTitle, emptyMessage));
+            element.appendChild(createRSSBanner(item, itemIndex, rssHeading(card, item), emptyMessage, { square: card.rssSquareImage === true }));
             if (card.height === 1) return;
             if (!items.length) return;
 
@@ -9322,10 +10105,6 @@
                 if (!card.rssItems?.length) return;
                 card.rssBannerIndex = (card.rssBannerIndex + 1) % card.rssItems.length;
                 const element = document.querySelector(`[data-card-id="${card.id}"]`);
-                if (card.typeId === 'rss-image') {
-                    element?.querySelector('.rss-image-view')?.replaceWith(createRSSImageView(card));
-                    return;
-                }
                 const banner = element?.querySelector('.board-card-rss-banner');
                 const item = card.rssItems[card.rssBannerIndex];
                 if (element && banner) {
@@ -9333,34 +10112,55 @@
                     const currentCopy = viewport?.querySelector('.board-card-rss-banner-copy');
                     if (!viewport || !currentCopy) return;
 
-                    const nextCopy = createRSSBannerCopy(item, card.rssBannerIndex, card.rssFeedTitle, '');
+                    const nextCopy = createRSSBannerCopy(item, card.rssBannerIndex, rssHeading(card, item), '');
                     currentCopy.classList.add('is-leaving');
                     nextCopy.classList.add('is-entering');
                     viewport.appendChild(nextCopy);
                     currentCopy.addEventListener('animationend', () => currentCopy.remove(), { once: true });
                     nextCopy.addEventListener('animationend', () => nextCopy.classList.remove('is-entering'), { once: true });
 
-                    const currentImage = banner.querySelector('.board-card-rss-banner-image');
+                    // Pictures change on the same tick as the text: the old ones fade out, the new ones fade in.
+                    const body = banner.querySelector('.board-card-rss-banner-body');
+                    const backdrop = banner.querySelector(':scope > .board-card-rss-banner-image');
+                    const thumb = body?.querySelector('.board-card-rss-banner-thumb');
+                    const swapPicture = (image, src) => {
+                        image.style.opacity = '0';
+                        image.addEventListener('transitionend', () => {
+                            image.src = src;
+                            image.style.opacity = '';
+                        }, { once: true });
+                    };
                     if (item?.thumbnail) {
-                        if (currentImage) {
-                            currentImage.style.opacity = '0';
-                            currentImage.addEventListener('transitionend', () => {
-                                currentImage.src = item.thumbnail;
-                                currentImage.style.opacity = '';
-                            }, { once: true });
-                        } else {
-                            const image = document.createElement('img');
-                            image.className = 'board-card-rss-banner-image';
-                            image.src = item.thumbnail;
-                            image.alt = '';
-                            image.style.opacity = '0';
-                            image.addEventListener('error', () => image.remove());
-                            banner.prepend(image);
-                            requestAnimationFrame(() => { image.style.opacity = '1'; });
+                        if (backdrop && thumb) {
+                            swapPicture(backdrop, item.thumbnail);
+                            swapPicture(thumb.querySelector('img'), item.thumbnail);
+                            if (item.link) {
+                                thumb.href = item.link;
+                                thumb.target = '_blank';
+                                thumb.rel = 'noopener noreferrer';
+                            } else {
+                                thumb.removeAttribute('href');
+                            }
+                        } else if (body) {
+                            backdrop?.remove();
+                            thumb?.remove();
+                            const pictures = createRSSBannerPictures(item);
+                            const fresh = [pictures.backdrop, pictures.thumb.querySelector('img')];
+                            fresh.forEach(image => { image.style.opacity = '0'; });
+                            banner.prepend(pictures.backdrop);
+                            body.prepend(pictures.thumb);
+                            requestAnimationFrame(() => fresh.forEach(image => { image.style.opacity = '1'; }));
                         }
-                    } else if (currentImage) {
-                        currentImage.style.opacity = '0';
-                        currentImage.addEventListener('transitionend', () => currentImage.remove(), { once: true });
+                    } else {
+                        if (backdrop) {
+                            backdrop.style.opacity = '0';
+                            backdrop.addEventListener('transitionend', () => backdrop.remove(), { once: true });
+                        }
+                        if (thumb) {
+                            const picture = thumb.querySelector('img');
+                            picture.style.opacity = '0';
+                            picture.addEventListener('transitionend', () => thumb.remove(), { once: true });
+                        }
                     }
                 }
             });
@@ -9369,7 +10169,7 @@
         function synchronizeRSSBanners() {
             activeBoardCards().filter(card => isRSSType(card.typeId)).forEach(card => {
                 const element = document.querySelector(`[data-card-id="${card.id}"]`);
-                if (card.typeId === 'rss-image' || card.typeId === 'rss-figsoku') {
+                if (card.typeId === 'rss-figsoku') {
                     if (card.typeId === 'rss-figsoku' && element) crossfadeRSSImageView(element, createRSSImageView(card));
                     else element?.querySelector('.rss-image-view')?.replaceWith(createRSSImageView(card));
                     return;
@@ -9383,7 +10183,7 @@
                 const emptyMessage = card.rssLoading
                     ? 'Loading RSS feed…'
                     : card.rssError || 'No headlines available';
-                banner.replaceWith(createRSSBanner(item, itemIndex, card.rssFeedTitle, emptyMessage));
+                banner.replaceWith(createRSSBanner(item, itemIndex, rssHeading(card, item), emptyMessage, { square: card.rssSquareImage === true }));
             });
         }
 
@@ -9494,26 +10294,76 @@
             return '';
         }
 
-        async function saveRSSCardFeed(card, value, status) {
-            const feedUrl = value.trim();
-            if (feedUrl) {
-                let parsedUrl;
-                try {
-                    parsedUrl = new URL(feedUrl);
-                } catch (error) {
-                    status.textContent = 'Enter a valid HTTP or HTTPS feed URL.';
-                    return;
-                }
-                if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-                    status.textContent = 'Enter a valid HTTP or HTTPS feed URL.';
-                    return;
-                }
-            }
-
-            card.rssUrl = feedUrl;
-            card.rssMenuStatus = feedUrl ? 'Loading feed…' : 'Showing sample headlines';
+        // Called whenever the card's feed drop-downs change: saves the choice and reloads the card.
+        async function applyRSSFeeds(card) {
+            card.rssUrls = normalizeRSSUrls(card.rssUrls);
+            card.rssMenuStatus = card.rssUrls.length ? 'Loading feeds…' : 'Showing sample headlines';
             saveActiveLayout();
             await loadRSSCard(card);
+        }
+
+        // Two feeds can carry the same entry. Entries match when their links are the same once tracking
+        // parameters, #fragments, www., http/https and trailing slashes are ignored (an entry without a link
+        // falls back to its title). The first one kept is the newest; it borrows a picture or summary from
+        // its duplicates if it has none.
+        function rssItemKey(item) {
+            if (item.link) {
+                try {
+                    const url = new URL(item.link);
+                    [...url.searchParams.keys()]
+                        .filter(key => /^(utm_|fbclid$|gclid$|mc_|ref$|ref_src$|source$)/i.test(key))
+                        .forEach(key => url.searchParams.delete(key));
+                    url.searchParams.sort();
+                    const path = url.pathname.replace(/\/+$/, '');
+                    return `link:${url.hostname.replace(/^www\./i, '').toLowerCase()}${path}${url.search}`;
+                } catch (error) {
+                    return `link:${item.link}`;
+                }
+            }
+            return `title:${(item.title || '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
+        }
+
+        function dedupeRSSItems(items) {
+            const kept = new Map();
+            items.forEach(item => {
+                const key = rssItemKey(item);
+                const existing = kept.get(key);
+                if (!existing) {
+                    kept.set(key, item);
+                    return;
+                }
+                if (!existing.thumbnail && item.thumbnail) existing.thumbnail = item.thumbnail;
+                if (!existing.summary && item.summary) existing.summary = item.summary;
+            });
+            return [...kept.values()];
+        }
+
+        async function fetchRSSFeed(feedUrl, limit) {
+            const response = await fetch(getRSSProxyUrl(feedUrl));
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const text = await response.text();
+            const xml = new DOMParser().parseFromString(text, 'application/xml');
+            if (xml.querySelector('parsererror')) throw new Error('Feed parse error');
+
+            const entries = [...xml.querySelectorAll('item, entry')].slice(0, limit);
+            if (entries.length === 0) throw new Error('No items in feed');
+
+            const siteName = xml.querySelector('channel > title, feed > title')?.textContent || 'RSS';
+            rssFeedTitles.set(feedUrl, siteName);
+            const items = entries.map(entry => {
+                const dateText = entry.querySelector('pubDate, published, updated')?.textContent;
+                const timestamp = Date.parse(dateText || '');
+                return {
+                    title: entry.querySelector('title')?.textContent || 'Untitled',
+                    site: siteName,
+                    link: getRSSItemLink(entry, feedUrl),
+                    thumbnail: getRSSItemThumbnail(entry, feedUrl),
+                    summary: getRSSItemSummary(entry),
+                    time: formatRSSDate(dateText),
+                    timestamp: Number.isNaN(timestamp) ? 0 : timestamp
+                };
+            });
+            return { title: siteName, items };
         }
 
         async function loadRSSCard(card) {
@@ -9523,7 +10373,8 @@
             card.rssError = '';
             card.rssItems = [];
 
-            if (!card.rssUrl) {
+            const feedUrls = [...card.rssUrls];
+            if (!feedUrls.length) {
                 card.rssItems = getMockRSSItems();
                 card.rssFeedTitle = 'Latest Headlines';
                 card.rssLoading = false;
@@ -9535,48 +10386,54 @@
             card.rssLoading = true;
             card.rssFeedTitle = 'RSS';
             rerenderCards();
-            try {
-                const response = await fetch(getRSSProxyUrl(card.rssUrl));
-                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                const text = await response.text();
-                const xml = new DOMParser().parseFromString(text, 'application/xml');
-                if (xml.querySelector('parsererror')) throw new Error('Feed parse error');
 
-                const entries = [...xml.querySelectorAll('item, entry')].slice(0, RSS_MAX_ITEMS);
-                if (entries.length === 0) throw new Error('No items in feed');
+            // Each feed keeps an equal share of the card's item limit, so one busy feed cannot crowd out the others.
+            const perFeedLimit = Math.ceil(RSS_MAX_ITEMS / feedUrls.length);
+            const results = await Promise.allSettled(feedUrls.map(feedUrl => fetchRSSFeed(feedUrl, perFeedLimit)));
+            if (!activeBoardCards().includes(card) || card.rssLoadToken !== requestToken) return;
 
-                const siteName = xml.querySelector('channel > title, feed > title')?.textContent || 'RSS';
-                const items = entries.map(entry => ({
-                    title: entry.querySelector('title')?.textContent || 'Untitled',
-                    site: siteName,
-                    link: getRSSItemLink(entry, card.rssUrl),
-                    thumbnail: getRSSItemThumbnail(entry, card.rssUrl),
-                    summary: getRSSItemSummary(entry),
-                    time: formatRSSDate(entry.querySelector('pubDate, published, updated')?.textContent)
-                }));
+            const loaded = [];
+            let failed = 0;
+            results.forEach((result, index) => {
+                if (result.status === 'fulfilled') {
+                    loaded.push(result.value);
+                } else {
+                    failed++;
+                    console.error(`RSS error for card ${card.id} (${feedUrls[index]}):`, result.reason);
+                }
+            });
 
-                if (!activeBoardCards().includes(card) || card.rssLoadToken !== requestToken) return;
-                card.rssItems = items;
-                card.rssFeedTitle = siteName;
-                card.rssMenuStatus = `Loaded ${items.length} headlines`;
-            } catch (err) {
-                if (!activeBoardCards().includes(card) || card.rssLoadToken !== requestToken) return;
-                console.error(`RSS error for card ${card.id}:`, err);
+            if (!loaded.length) {
                 card.rssItems = [];
-                card.rssError = 'Could not load this feed.';
+                card.rssError = feedUrls.length > 1 ? 'Could not load these feeds.' : 'Could not load this feed.';
                 card.rssMenuStatus = card.rssError;
+            } else {
+                let items = loaded.flatMap(feed => feed.items);
+                // With several feeds the headlines are mixed, newest first (undated ones go last).
+                if (loaded.length > 1) {
+                    items.sort((a, b) => b.timestamp - a.timestamp);
+                    items = dedupeRSSItems(items);
+                }
+                items = items.slice(0, RSS_MAX_ITEMS);
+                card.rssItems = items;
+                card.rssFeedTitle = loaded.length === 1 ? loaded[0].title : 'RSS';
+                card.rssMenuStatus = `Loaded ${items.length} headlines` +
+                    (loaded.length > 1 ? ` from ${loaded.length} feeds` : '') +
+                    (failed ? `, ${failed} failed` : '');
             }
             card.rssLoading = false;
             rerenderCards();
         }
 
+        loadRSSFeedList();
         startActiveCardLoaders();
         setInterval(() => {
             activeBoardCards().filter(card => card.typeId === 'manga-shelf' && card.shelfPath).forEach(loadMangaShelf);
             activeBoardCards().filter(card => card.typeId === 'album-shelf').forEach(loadAlbumShelf);
         }, 1800000);
         setInterval(() => {
-            activeBoardCards().filter(card => isRSSType(card.typeId) && card.rssUrl).forEach(loadRSSCard);
+            loadRSSFeedList();
+            activeBoardCards().filter(card => isRSSType(card.typeId) && card.rssUrls.length).forEach(loadRSSCard);
         }, 600000);
     </script>
 </body>

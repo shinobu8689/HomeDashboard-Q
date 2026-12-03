@@ -52,6 +52,7 @@ from system_usage import read_system_usage
 
 app = FastAPI(title="RSS Proxy")
 DASHBOARD_FILE = Path(__file__).with_name("dashboard.html")
+RSS_LIST_FILE = Path(__file__).with_name("rss_list.txt")
 MEDIA_EXTENSIONS = {
     ".avif", ".gif", ".jpeg", ".jpg", ".mp4", ".mov", ".ogg",
     ".png", ".webm", ".webp",
@@ -221,6 +222,18 @@ def _fetch_rss_content(url: str) -> bytes:
 @app.get("/dashboard.html", include_in_schema=False)
 async def dashboard():
     return FileResponse(DASHBOARD_FILE, media_type="text/html")
+
+
+@app.get("/rss_list.txt", include_in_schema=False)
+async def rss_list():
+    """The feeds the dashboard's RSS widgets can choose from: one URL per line, next to this script."""
+    try:
+        text = RSS_LIST_FILE.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="rss_list.txt not found next to rss_proxy.py")
+    except OSError as error:
+        raise HTTPException(status_code=500, detail=f"Could not read rss_list.txt: {error}") from error
+    return Response(text, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/local-media", include_in_schema=False)
@@ -500,7 +513,7 @@ async def get_article_images(url: str = Query(..., min_length=1, max_length=2048
 # then served from there. That makes the carousel instant, spares the original site repeated
 # downloads and avoids hotlink blocking. Oldest files are deleted once the folder passes the limit.
 IMAGE_CACHE_DIR = Path(__file__).with_name("image_cache")
-IMAGE_CACHE_MAX_BYTES = 500 * 1024 * 1024
+IMAGE_CACHE_MAX_BYTES = 256 * 1024 * 1024
 IMAGE_MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
 IMAGE_MAX_SIDE = 1200  # longest side kept, in pixels; the cards show the pictures at about 200-500 px
 IMAGE_CACHE_CONTROL = {"Cache-Control": "public, max-age=604800"}
