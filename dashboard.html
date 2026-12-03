@@ -1860,6 +1860,44 @@
             box-shadow: 0 14px 32px rgba(0,0,0,0.35);
         }
 
+        /* A single's case: the cover's average colour (--case-tint, set by the script) tints the clear plastic, on the
+           spine (side rails and hinge caps) and on the cover view (case and hinge strip). The white gloss stays on top.
+           --case-tint-strength is how strong the tint is: raise it for more colour, lower it for more clear plastic. */
+        .board-album-item.is-single {
+            --case-tint-strength: 70%;
+            --case-tint-layer: color-mix(in srgb, var(--case-tint, transparent) var(--case-tint-strength), transparent);
+        }
+
+        .board-album-item.is-single .board-album-spine.is-cd {
+            background:
+                linear-gradient(90deg, rgba(255,255,255,0.55), rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.36) 80%, rgba(255,255,255,0.1)) left top / var(--rail) 100% no-repeat,
+                linear-gradient(270deg, rgba(255,255,255,0.55), rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.36) 80%, rgba(255,255,255,0.1)) right top / var(--rail) 100% no-repeat,
+                linear-gradient(var(--case-tint-layer), var(--case-tint-layer)) left top / var(--rail) 100% no-repeat,
+                linear-gradient(var(--case-tint-layer), var(--case-tint-layer)) right top / var(--rail) 100% no-repeat,
+                rgba(255,255,255,0.07);
+        }
+
+        .board-album-item.is-single .board-album-spine.is-cd::before,
+        .board-album-item.is-single .board-album-spine.is-cd::after {
+            background:
+                linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)) center 66% / 34% max(1px, 5%) no-repeat,
+                linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)) center 38% / 46% 34% no-repeat,
+                linear-gradient(var(--case-tint-layer), var(--case-tint-layer)),
+                linear-gradient(rgba(255,255,255,0.36), rgba(255,255,255,0.16));
+        }
+
+        .board-album-item.is-single .board-album-cover {
+            background: linear-gradient(var(--case-tint-layer), var(--case-tint-layer)), rgba(255,255,255,0.1);
+        }
+
+        .board-album-item.is-single .board-album-cover::before {
+            background:
+                linear-gradient(var(--case-tint-layer), var(--case-tint-layer)),
+                linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55)) 50% 3.5% / 56% 7% no-repeat,
+                linear-gradient(rgba(255,255,255,0.55), rgba(255,255,255,0.55)) 50% 96.5% / 56% 7% no-repeat,
+                linear-gradient(90deg, rgba(255,255,255,0.42), rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.26));
+        }
+
         .board-album-art {
             position: relative;
         }
@@ -2780,7 +2818,7 @@
             display: grid;
             flex: 1 1 0;
             grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-rows: minmax(0, 1fr) auto;
+            grid-template-rows: auto minmax(0, 1fr) auto;
             align-items: end;
             column-gap: 2cqw;
             row-gap: 1.2cqw;
@@ -2792,7 +2830,7 @@
 
         .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-title.is-in-details {
             grid-column: 1 / -1;
-            grid-row: 1;
+            grid-row: 2;
             align-self: start;
             min-height: 0;
             font-size: 3.9cqw;
@@ -2801,12 +2839,17 @@
 
         .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) .board-card-rss-banner-date {
             grid-column: 1;
-            grid-row: 2;
+            grid-row: 3;
         }
 
         .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) .board-card-rss-qr {
             grid-column: 2;
-            grid-row: 2;
+            grid-row: 3;
+        }
+
+        .board-card.board-card-rss-image.size-2x1 .rss-image-body .board-card-rss-banner-details:has(.is-in-details) .board-card-rss-feed-title {
+            grid-row: 1;
+            align-self: start;
         }
 
         /* 2x1: picture on the left, text block on the right (the layout of the RSS feed banner). */
@@ -6332,6 +6375,7 @@
                         name: album.name,
                         artist: typeof album.artist === 'string' ? album.artist : '',
                         year: album.year ? String(album.year) : '',
+                        type: album.type === 'single' ? 'single' : 'album',
                         cover: isWebUrl(album.cover) ? album.cover : '',
                         tracks: album.tracks
                             .filter(track => track && typeof track.name === 'string')
@@ -6573,6 +6617,8 @@
             const count = albums.length;
             const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
             if (card.albumOpenIndex !== null && (card.albumOpenIndex < 0 || card.albumOpenIndex >= count)) card.albumOpenIndex = null;
+            // A single has nothing to open: it is never the open album.
+            if (card.albumOpenIndex !== null && albums[card.albumOpenIndex].type === 'single') card.albumOpenIndex = null;
             card.albumCursor = { album: clamp(card.albumCursor.album, 0, count - 1), sub: card.albumCursor.sub };
 
             // An open album is laid out in full: its art, then every song, with a "close" after each 6 songs.
@@ -6608,8 +6654,22 @@
                 update();
             }
 
+            // A single (one song) has nothing to open: choosing its cover plays the song.
+            function playSingle(index) {
+                const album = albums[index];
+                const track = album.tracks[0];
+                if (!track) return;
+                if (track.url && !playMusicInBackground(track, album)) window.open(track.url, '_blank', 'noopener');
+                rememberShelfPlay(album, track);   // the Now Playing card gets this cover
+            }
+
             // Opening an album closes whichever album was open before.
             function openAlbum(index) {
+                if (albums[index].type === 'single') {
+                    playSingle(index);
+                    setCursor(index, -1);
+                    return;
+                }
                 card.albumOpenIndex = index;
                 setCursor(index, 0);
             }
@@ -6686,8 +6746,9 @@
                 const cover = document.createElement('button');
                 cover.type = 'button';
                 cover.className = 'board-album-layer board-album-cover';
-                cover.title = `Open ${label(album)}`;
-                cover.setAttribute('aria-label', `Open ${label(album)}`);
+                const isSingle = album.type === 'single';
+                cover.title = `${isSingle ? 'Play' : 'Open'} ${label(album)}`;
+                cover.setAttribute('aria-label', `${isSingle ? 'Play' : 'Open'} ${label(album)}`);
                 const image = document.createElement('img');
                 image.alt = '';
                 image.draggable = false;
@@ -6698,6 +6759,15 @@
                 caption.textContent = album.name;
                 cover.append(image, caption);
                 cover.addEventListener('click', () => openAlbum(index));
+                if (isSingle) {
+                    // The case of a single (its spine and its cover) is tinted with the cover's average colour.
+                    item.classList.add('is-single');
+                    if (album.cover) {
+                        analyzeCover(album.cover).then(style => {
+                            if (style?.base) item.style.setProperty('--case-tint', style.base);
+                        });
+                    }
+                }
 
                 const open = document.createElement('div');
                 open.className = 'board-album-layer board-album-open';
@@ -9768,7 +9838,7 @@
             const feedHeading = document.createElement('p');
             feedHeading.className = 'board-card-rss-feed-title';
             feedHeading.textContent = feedTitle;
-            copy.appendChild(feedHeading);
+            if (!titleInDetails) copy.appendChild(feedHeading);
 
             const headline = document.createElement('div');
             headline.className = 'board-card-rss-banner-headline';
@@ -9800,7 +9870,7 @@
             text.className = 'board-card-rss-banner-text';
             if (titleInDetails) {
                 title.classList.add('is-in-details');
-                text.appendChild(title);
+                text.append(feedHeading, title);
             } else if (item.summary) {
                 const summary = document.createElement('p');
                 summary.className = 'board-card-rss-banner-summary';

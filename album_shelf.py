@@ -1,8 +1,13 @@
-"""Read album.txt (one YouTube Music album URL per line) for the dashboard's Album shelf panel.
+"""Read album.txt (one YouTube Music link per line) for the dashboard's Album shelf panel.
+
+A line is either an album / playlist link (music.youtube.com/playlist?list=OLAK5uy...) or a single song
+(music.youtube.com/watch?v=<video id>, or youtu.be/<video id>). A single shows up as a one-track "album"
+with "type": "single" (the cover and year come from the release the song belongs to, when it has one).
 
 scan_album_shelf(path) -> {
     "title": str,
     "albums": [{"id": str, "name": str, "artist": str, "year": str, "cover": str, "url": str,
+                "type": "album" | "single",
                 "tracks": [{"number": int, "name": str, "url": str, "duration": str}]}],
     "warnings": [str],
 }
@@ -36,10 +41,12 @@ TRACK_URL = "https://music.youtube.com/watch?v={video}"
 URL_RE = re.compile(r"https?://\S+")
 ALBUM_PLAYLIST_PREFIX = "OLAK5uy"  # YouTube Music's id for an album's audio playlist
 BROWSE_ID_RE = re.compile(r"^MPREb_[\w-]+$")
+VIDEO_ID_RE = re.compile(r"^[\w-]{11}$")
+RADIO_PREFIXES = ("RD", "LM")  # auto-generated "mix" / "liked music" lists: a link carrying one is just its song
 
 
 def parse_album_url(url):
-    """Return ('browse', MPREb_...) or ('playlist', list_id) for a YouTube / YouTube Music link, else None."""
+    """Return ('browse', MPREb_...), ('playlist', list_id) or ('song', video_id) for a YouTube / YouTube Music link, else None."""
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
     if not (host == "youtu.be" or host.endswith("youtube.com")):
@@ -47,9 +54,16 @@ def parse_album_url(url):
     match = re.search(r"/browse/([\w-]+)", parsed.path)
     if match and BROWSE_ID_RE.match(match.group(1)):
         return "browse", match.group(1)
+    video = (parse_qs(parsed.query).get("v") or [""])[0]
+    if host == "youtu.be":
+        video = parsed.path.strip("/").split("/")[0]
+    if not VIDEO_ID_RE.match(video):
+        video = ""
     list_id = (parse_qs(parsed.query).get("list") or [""])[0]
-    if list_id:
+    if list_id and not (video and list_id.startswith(RADIO_PREFIXES)):
         return "playlist", list_id
+    if video:
+        return "song", video
     return None
 
 
@@ -106,6 +120,7 @@ def _build_album(source_url, data, playlist_id, warnings):
         "id": playlist_id or source_url,
         "name": data.get("title") or source_url,
         "artist": _artist_names(artists),
+        "type": "album",
         "year": str(data.get("year") or ""),
         "cover": _best_cover(data.get("thumbnails")),
         "url": f"https://music.youtube.com/playlist?list={playlist_id}" if playlist_id else source_url,
@@ -150,12 +165,71 @@ def _album_from_browse_id(client, url, browse_id, warnings):
     return _build_album(url, data, data.get("audioPlaylistId"), warnings)
 
 
+def _build_single(url, video_id, song, cover, year):
+    return {
+        "id": video_id,
+        "name": song.get("title") or url,
+        "artist": _artist_names(song.get("artists")),
+        "type": "single",
+        "year": str(year or ""),
+        "cover": cover,
+        "url": TRACK_URL.format(video=video_id),
+        "tracks": [{
+            "number": 1,
+            "name": song.get("title") or "",
+            "url": TRACK_URL.format(video=video_id),
+            "duration": song.get("length") or song.get("duration") or "",
+        }],
+    }
+
+
+def _single_from_song(client, url, video_id, warnings):
+    """A single song: its details from the play queue, its square cover and year from the release it belongs to."""
+    tracks = client.get_watch_playlist(videoId=video_id, limit=1).get("tracks") or []
+    if not tracks:
+        raise LookupError("YouTube Music returned nothing for this song")
+    song = tracks[0]
+    cover, year = "", song.get("year") or ""
+    release = (song.get("album") or {}).get("id")
+    if release:
+        try:  # the release page has the square cover (a music video's own picture is 16:9)
+            page = client.get_album(release)
+            cover = _best_cover(page.get("thumbnails"))
+            year = page.get("year") or year
+        except Exception as error:
+            warnings.append(f"{url}: could not read the release page ({type(error).__name__}: {error}); using the song's picture")
+    cover = cover or _best_cover(song.get("thumbnail") or song.get("thumbnails"))
+    return _build_single(url, video_id, song, cover, year)
+
+
+def _single_from_song_details(client, url, video_id, warnings):
+    """Fallback: the song's own page (title, artist and picture only)."""
+    details = client.get_song(video_id).get("videoDetails") or {}
+    if not details.get("title"):
+        raise LookupError("no song details were found")
+    song = {
+        "title": details.get("title"),
+        "artists": [{"name": details["author"]}] if details.get("author") else [],
+        "length": "",
+    }
+    seconds = int(details.get("lengthSeconds") or 0)
+    if seconds:
+        song["length"] = f"{seconds // 60}:{seconds % 60:02d}"
+    cover = _best_cover((details.get("thumbnail") or {}).get("thumbnails"))
+    return _build_single(url, video_id, song, cover, "")
+
+
 def _attempts(client, url, warnings):
     """The ways to look a link up, best first, as (name, function) pairs."""
     parsed = parse_album_url(url)
     if parsed is None:
-        raise ValueError("not a YouTube Music album or playlist link")
+        raise ValueError("not a YouTube Music album, playlist or song link")
     kind, identifier = parsed
+    if kind == "song":
+        return [
+            ("song", lambda: _single_from_song(client, url, identifier, warnings)),
+            ("song details", lambda: _single_from_song_details(client, url, identifier, warnings)),
+        ]
     if kind == "browse":
         return [("album", lambda: _album_from_browse_id(client, url, identifier, warnings))]
     steps = []
@@ -217,7 +291,7 @@ def scan_album_shelf(path, client=None, language=None):
             albums.append(cached["album"])
             continue
         if parse_album_url(url) is None:
-            warnings.append(f"Ignored {url}: not a YouTube Music album or playlist link")
+            warnings.append(f"Ignored {url}: not a YouTube Music album, playlist or song link")
             continue
         album, failure, ttl = None, None, CACHE_TTL
         try:
