@@ -4396,6 +4396,17 @@
                                 </div>
 
                                 <div class="settings-group">
+                                    <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Dashboard setup</p>
+                                    <p class="text-xs text-[var(--text-muted)] mb-3">Back up or restore your settings, panel and widget layouts, and saved card options with a JSON file.</p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" id="settings-export-btn" class="settings-save-btn">Export dashboard setup</button>
+                                        <button type="button" id="settings-import-btn" class="settings-save-btn">Import dashboard setup</button>
+                                    </div>
+                                    <input id="settings-import-file" type="file" accept=".json,application/json" class="hidden">
+                                    <p id="settings-setup-status" class="text-xs text-[var(--text-muted)] mt-2" role="status" aria-live="polite"></p>
+                                </div>
+
+                                <div class="settings-group">
                                     <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Clock</p>
                                     <label class="settings-label" for="setting-tz">Timezone (IANA name)</label>
                                     <input id="setting-tz" type="text" class="settings-input" placeholder="Australia/Melbourne">
@@ -9254,6 +9265,139 @@
         }
         applyBackgroundMedia(settings.bgUrl);
         document.getElementById('clock-label').textContent = computeClockLabel(settings.timezone);
+
+        document.getElementById('settings-export-btn').addEventListener('click', () => {
+            const status = document.getElementById('settings-setup-status');
+            try {
+                const storageKeys = [
+                    'dashboardSettings',
+                    BOARD_LAYOUTS.horizontal.storageKey,
+                    BOARD_LAYOUTS.vertical.storageKey,
+                    BOARD_LAYOUTS.split.storageKey,
+                    PANELS_STORAGE_KEY
+                ];
+                const dashboardSetup = {};
+                storageKeys.forEach(key => {
+                    const savedValue = localStorage.getItem(key);
+                    dashboardSetup[key] = savedValue === null ? null : JSON.parse(savedValue);
+                });
+                dashboardSetup.dashboardSettings = settings;
+                if (!pagesMode || layoutMode === 'split') {
+                    dashboardSetup[BOARD_STORAGE_KEY] = {
+                        version: 1,
+                        nextId: nextBoardCardId,
+                        cards: boardCards.map(serializeBoardCard)
+                    };
+                }
+                if (pagesMode) {
+                    dashboardSetup[PANELS_STORAGE_KEY] = {
+                        version: 1,
+                        nextId: nextBoardCardId,
+                        cards: panelCards.map(serializeBoardCard)
+                    };
+                }
+
+                const exportFile = new Blob([JSON.stringify({
+                    format: 'weatherboard-dashboard-setup',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    data: dashboardSetup
+                }, null, 2)], { type: 'application/json' });
+                const downloadUrl = URL.createObjectURL(exportFile);
+                const downloadLink = document.createElement('a');
+                downloadLink.href = downloadUrl;
+                downloadLink.download = `weatherboard-dashboard-setup-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+                setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+                status.textContent = 'Dashboard setup exported.';
+                status.classList.remove('text-red-400');
+            } catch (error) {
+                console.error('Could not export the dashboard setup:', error);
+                status.textContent = 'Could not export the dashboard setup. Check browser storage and try again.';
+                status.classList.add('text-red-400');
+            }
+        });
+
+        const setupStorageKeys = [
+            'dashboardSettings',
+            BOARD_LAYOUTS.horizontal.storageKey,
+            BOARD_LAYOUTS.vertical.storageKey,
+            BOARD_LAYOUTS.split.storageKey,
+            PANELS_STORAGE_KEY
+        ];
+        const setupImportButton = document.getElementById('settings-import-btn');
+        const setupImportFile = document.getElementById('settings-import-file');
+        const setupImportStatus = document.getElementById('settings-setup-status');
+
+        setupImportButton.addEventListener('click', () => setupImportFile.click());
+        setupImportFile.addEventListener('change', async () => {
+            const file = setupImportFile.files[0];
+            if (!file) return;
+
+            try {
+                const imported = JSON.parse(await file.text());
+                const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+                const isLayout = value => value === null || (
+                    isRecord(value) &&
+                    value.version === 1 &&
+                    Number.isInteger(value.nextId) &&
+                    value.nextId > 0 &&
+                    Array.isArray(value.cards) &&
+                    value.cards.every(card => isRecord(card))
+                );
+                const hasExpectedData = isRecord(imported) &&
+                    imported.format === 'weatherboard-dashboard-setup' &&
+                    imported.version === 1 &&
+                    isRecord(imported.data) &&
+                    setupStorageKeys.every(key => Object.prototype.hasOwnProperty.call(imported.data, key));
+                const validSetup = hasExpectedData &&
+                    isRecord(imported.data.dashboardSettings) &&
+                    setupStorageKeys.slice(1).every(key => isLayout(imported.data[key]));
+                if (!validSetup) throw new Error('The selected file is not a supported dashboard setup export.');
+
+                if (!window.confirm('Import this dashboard setup? It will replace your current settings and layouts, then reload the dashboard.')) {
+                    setupImportStatus.textContent = 'Import cancelled.';
+                    setupImportStatus.classList.remove('text-red-400');
+                    return;
+                }
+
+                const previousValues = setupStorageKeys.map(key => localStorage.getItem(key));
+                let appliedCount = 0;
+                try {
+                    setupStorageKeys.forEach(key => {
+                        const value = imported.data[key];
+                        if (value === null) localStorage.removeItem(key);
+                        else localStorage.setItem(key, JSON.stringify(value));
+                        appliedCount += 1;
+                    });
+                } catch (error) {
+                    for (let index = appliedCount - 1; index >= 0; index -= 1) {
+                        const key = setupStorageKeys[index];
+                        try {
+                            if (previousValues[index] === null) localStorage.removeItem(key);
+                            else localStorage.setItem(key, previousValues[index]);
+                        } catch (rollbackError) {
+                            console.error(`Could not restore ${key} after a failed dashboard import:`, rollbackError);
+                        }
+                    }
+                    throw error;
+                }
+
+                setupImportStatus.textContent = 'Dashboard setup imported. Reloading…';
+                setupImportStatus.classList.remove('text-red-400');
+                window.location.reload();
+            } catch (error) {
+                console.error('Could not import the dashboard setup:', error);
+                setupImportStatus.textContent = error instanceof SyntaxError
+                    ? 'Could not read the file as valid JSON.'
+                    : error.message || 'Could not import the dashboard setup.';
+                setupImportStatus.classList.add('text-red-400');
+            } finally {
+                setupImportFile.value = '';
+            }
+        });
 
         document.getElementById('settings-save-btn').addEventListener('click', () => {
             const rawAnnouncementTimes = document.getElementById('setting-announcement-times').value;
