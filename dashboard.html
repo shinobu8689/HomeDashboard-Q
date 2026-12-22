@@ -418,35 +418,6 @@
             display: none;
         }
 
-        .board-np-btn.bg-close,
-        .board-np-btn.bg-open {
-            width: 26px;
-            height: 26px;
-            opacity: 0.75;
-        }
-
-        .board-np-btn.bg-close:hover,
-        .board-np-btn.bg-open:hover {
-            opacity: 1;
-        }
-
-        .board-np-btn.bg-close svg,
-        .board-np-btn.bg-open svg {
-            width: 62%;
-            height: 62%;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 2;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-        }
-
-        .size-1x1 .board-np-btn.bg-close,
-        .size-1x1 .board-np-btn.bg-open {
-            width: 22px;
-            height: 22px;
-        }
-
         #music-indicator {
             position: fixed;
             left: 50%;
@@ -1181,22 +1152,22 @@
             background: rgba(255,255,255,0.12);
         }
 
-        /* 1x1: full-bleed cover with the text and controls laid over it */
+        /* 1x1: inset rounded cover, title bottom-left, controls bottom-right, progress bar on the bottom edge */
         .board-card.board-card-now-playing.size-1x1 .board-now-playing {
-            justify-content: flex-end;
-            gap: 0.2rem;
-            padding: 0.55rem;
+            display: block;
+            width: 92%;
+            height: 92%;
+            margin: 4%;
+            padding: 0;
+            border-radius: 11%;
+            container-type: size;
+            isolation: isolate;
         }
 
-        .size-1x1 .board-np-art {
-            position: absolute;
-            inset: 0;
-            z-index: 0;
-        }
+        .size-1x1 .board-np-art { position: absolute; inset: 0; z-index: 0; }
 
-        /* The thumbnail is small and is stretched over the whole card: blur it heavily and put frosted glass over it. */
+        /* The Windows thumbnail is small and stretched, so it is blurred (a YT Music cover is shown sharp, below). */
         .size-1x1 .board-np-cover img {
-            image-rendering: auto;
             filter: blur(calc(var(--np-blur) * var(--np-unit))) saturate(var(--np-saturate));
             transform: scale(1.1);
         }
@@ -1212,53 +1183,75 @@
         .size-1x1 .board-now-playing.has-art .board-np-scrim {
             position: absolute;
             inset: 0;
-            z-index: 0;
             display: block;
-            background:
-                linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.5) 45%, rgba(255,255,255,0.08) 100%);
+            background: linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.35) 28%, transparent 48%);
             -webkit-backdrop-filter: blur(calc(var(--np-glass-blur) * var(--np-unit))) saturate(var(--np-saturate));
             backdrop-filter: blur(calc(var(--np-glass-blur) * var(--np-unit))) saturate(var(--np-saturate));
-            box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.08);
             pointer-events: none;
         }
 
-        .size-1x1 .board-np-info,
-        .size-1x1 .board-np-track,
-        .size-1x1 .board-np-controls {
-            position: relative;
-            z-index: 1;
-        }
-
-        .size-1x1 .board-now-playing.has-art {
-            color: #fff;
-        }
-
-        .size-1x1 .board-now-playing.has-art .board-np-artist {
-            color: rgba(255,255,255,0.72);
-        }
-
+        .size-1x1 .board-now-playing.has-art { color: #fff; }
         .size-1x1 .board-np-source,
-        .size-1x1 .board-np-times {
-            display: none;
+        .size-1x1 .board-np-times { display: none; }
+
+        .size-1x1 .board-np-info {
+            position: absolute;
+            left: 4cqmin;
+            bottom: 5cqmin;
+            z-index: 1;
+            max-width: 46cqmin;
+            align-items: flex-start;
+            gap: 0.8cqmin;
         }
 
-        .size-1x1 .board-np-title {
-            font-size: 0.78rem;
-        }
-
+        .size-1x1 .board-np-title,
         .size-1x1 .board-np-artist {
-            font-size: 0.62rem;
+            max-width: 100%;
+            padding: 0 0.6cqmin;
+            line-height: 1.3;
         }
 
-        .size-1x1 .board-np-btn {
-            width: 28px;
-            height: 28px;
+        .size-1x1 .board-np-title { background: rgba(0,0,0,0.55); font-size: 6.2cqmin; font-weight: 700; }
+        .size-1x1 .board-np-artist { background: rgba(12,20,70,0.6); font-size: 5cqmin; }
+        .size-1x1 .board-now-playing.has-art .board-np-artist { color: rgba(255,255,255,0.75); }
+        .size-1x1 .board-np-title:empty,
+        .size-1x1 .board-np-artist:empty { display: none; }
+
+        .size-1x1 .board-np-controls {
+            position: absolute;
+            right: 2cqmin;
+            bottom: 5cqmin;
+            z-index: 1;
+            gap: 2cqmin;
         }
 
-        .size-1x1 .board-np-btn.play {
-            width: 36px;
-            height: 32px;
+        .size-1x1 .board-np-btn { width: 15cqmin; height: 19cqmin; border-radius: 50%; }
+        .size-1x1 .board-np-btn svg { width: 7cqmin; height: 7cqmin; }
+        .size-1x1 .board-np-btn.play { width: 19cqmin; background: rgba(255,255,255,0.28); }
+        .size-1x1 .board-np-btn.play:hover:not(:disabled),
+        .size-1x1 .board-np-btn.play:focus-visible { background: rgba(255,255,255,0.42); }
+        .size-1x1 .board-np-btn:focus-visible { outline: 2px solid #fff; }
+
+        .size-1x1 .board-np-track {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1;
+            height: 5cqmin;
         }
+
+        .size-1x1 .board-np-rail {
+            top: auto;
+            bottom: 0;
+            height: 2.2cqmin;
+            border-radius: 0;
+            background: rgba(150,140,140,0.75);
+            transform: none;
+        }
+
+        .size-1x1 .board-np-fill { background: #29ccff; }
+        .size-1x1 .board-np-thumb { display: none !important; }
 
         /* 2x1: cover on the left; details, seek bar and controls on the right */
         .board-card.board-card-now-playing.size-2x1 .board-now-playing {
@@ -1563,6 +1556,14 @@
             stroke-width: 2.4;
             stroke-linecap: round;
             stroke-linejoin: round;
+        }
+
+        /* Manga and album shelf arrows show only while the widget is hovered (always shown on touch screens). */
+        @media (hover: hover) {
+            .board-card:not(:hover) .board-manga-arrow:not(:focus-visible) {
+                opacity: 0;
+                pointer-events: none;
+            }
         }
 
         /* ----- Album shelf: spines and one cover, which opens into a sub-layer with the songs ----- */
@@ -2031,6 +2032,22 @@
             font-size: calc(var(--spine) * 0.3);
             font-variant-numeric: tabular-nums;
             opacity: 0.6;
+        }
+
+        /* Song numbers are the "open in YT Music" button, highlighted with a circle. */
+        .board-album-song:not(.is-close):not(:disabled) .board-album-song-number {
+            display: grid;
+            flex: none;
+            width: 2.1em;
+            height: 2.1em;
+            place-items: center;
+            border-radius: 50%;
+        }
+
+        .board-album-song:not(.is-close):not(:disabled) .board-album-song-number:hover {
+            background: var(--accent);
+            color: #000;
+            opacity: 1;
         }
 
         .board-album-song-title {
@@ -5307,11 +5324,6 @@
                         graceUntil: 0, strikes: 0, failures: 0, timer: 0, lastVideoId: '', queueLength: 0 };
         const BG_MUSIC_GRACE_MS = 8000;      // after a start or a track change, the Windows session may lag behind
         const BG_MUSIC_STRIKES = 2;          // polls in a row that must see foreign media before the music is closed
-        const NOW_PLAYING_EXTRA_ICONS = {
-            close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-            open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'
-        };
-
         // ---- Music note wave ----
         // Drawn by script so the long stem can follow both waves: its top edge moves with the flag bars above it and its
         // bottom edge with the head bars below it. Runs only while the background music plays.
@@ -5362,22 +5374,12 @@
             return `${session.app || ''}|${session.title || ''}|${session.artist || ''}`;
         }
 
-        function backgroundMusicTrackUrl() {
-            const player = bgMusic.player;
-            const id = player?.getVideoData?.()?.video_id || bgMusic.videoId;
-            if (!id) return '';
-            const list = bgMusic.listId ? `&list=${encodeURIComponent(bgMusic.listId)}` : '';
-            return `https://music.youtube.com/watch?v=${encodeURIComponent(id)}${list}`;
-        }
-
         function syncBackgroundMusicUi() {
             if (!bgMusic) return;
             document.body.classList.toggle('music-active', Boolean(bgMusic.player && bgMusic.playing));
             setMusicNoteRunning(Boolean(bgMusic.player && bgMusic.playing));
             document.getElementById('music-indicator')
                 ?.setAttribute('aria-hidden', String(!(bgMusic.player && bgMusic.playing)));
-            document.querySelectorAll('.board-np-btn.bg-close, .board-np-btn.bg-open')
-                .forEach(button => { button.hidden = !bgMusic.player; });
         }
 
         function closeBackgroundMusic(reason = '') {
@@ -5392,12 +5394,6 @@
             bgMusic.baseline.clear();
             syncBackgroundMusicUi();
             setTimeout(fetchNowPlaying, 500);
-        }
-
-        function openBackgroundMusicUrl() {
-            const url = backgroundMusicTrackUrl() || bgMusic.fallbackUrl;
-            if (url) window.open(url, '_blank', 'noopener');
-            closeBackgroundMusic('opened in a tab');   // the tab takes over, so the hidden player stops
         }
 
         function noteBackgroundMusicTrack() {
@@ -5723,13 +5719,7 @@
             const nextButton = createNowPlayingButton('next', 'Next track', () => sendNowPlayingControl('next'));
             nextButton.innerHTML = NOW_PLAYING_ICONS.next;
             [previousButton, playButton, nextButton].forEach(button => { button.disabled = true; });
-            // Only while the hidden YT music player runs: X (left) closes it, the arrow (right) opens the song in a tab.
-            const closeMusicButton = createNowPlayingButton('bg-close', 'Close background music', () => closeBackgroundMusic('closed by the user'));
-            closeMusicButton.innerHTML = NOW_PLAYING_EXTRA_ICONS.close;
-            const openMusicButton = createNowPlayingButton('bg-open', 'Open this song in YT Music', openBackgroundMusicUrl);
-            openMusicButton.innerHTML = NOW_PLAYING_EXTRA_ICONS.open;
-            closeMusicButton.hidden = openMusicButton.hidden = true;
-            controls.append(closeMusicButton, previousButton, playButton, nextButton, openMusicButton);
+            controls.append(previousButton, playButton, nextButton);
 
             panel.append(art, scrim, info, track, times, controls);
             element.appendChild(panel);
@@ -6728,7 +6718,18 @@
                         button.title = track.duration ? `${track.name} (${track.duration})` : track.name;
                         number.textContent = String(track.number);
                         text.textContent = track.name;
-                        // Songs stream from YouTube Music: choosing one plays it in a hidden background player (stopped
+                        // The number opens the song's YT Music page; the rest of the spine plays it here.
+                        if (track.url) {
+                            number.title = `Open ${track.name} in YT Music`;
+                            number.addEventListener('click', event => {
+                                event.stopPropagation();
+                                if (bgMusic.playing) bgMusic.player?.pauseVideo();   // no doubled audio
+                                window.open(track.url, '_blank', 'noopener');
+                                rememberShelfPlay(album, track);
+                                setCursor(index, childIndex);
+                            });
+                        }
+                        // Songs stream from YouTube Music: choosing one plays it in a hidden background player (paused
                         // from the Now Playing card). Without a Now Playing card to stop it, the link opens in a tab as before.
                         button.addEventListener('click', () => {
                             if (track.url && !playMusicInBackground(track, album)) window.open(track.url, '_blank', 'noopener');
