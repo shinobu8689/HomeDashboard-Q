@@ -414,6 +414,19 @@
             border: 0;
         }
 
+        body.stage-preview #background-youtube-controls {
+            display: none !important;
+        }
+
+        body.stage-preview #bg-media-container,
+        body.stage-preview #ha-tab,
+        body.stage-preview #nav-rail,
+        body.stage-preview #mini-placeholder,
+        body.stage-preview #speech-indicator,
+        body.stage-preview #music-indicator {
+            display: none !important;
+        }
+
         .board-np-btn[hidden] {
             display: none;
         }
@@ -4568,6 +4581,10 @@
 
     <script>
         let currentPage = 1;
+        const isStagePreview = new URLSearchParams(window.location.search).get('stage-preview') === '1';
+        let stageClockWeatherReceived = false;
+        let stageClockWeatherSent = false;
+        let stageChannel = null;
         let totalPages = 4;
         let isScrolling = false;
         // Page layout (Settings > General). Read early because the page structure depends on it.
@@ -5330,7 +5347,12 @@
         // player (same video id / playlist) in a hidden frame. Windows lists that frame's audio as the browser,
         // so the Now Playing card keeps working. `var` on purpose: the card can render before this line runs.
         var bgMusic = { player: null, playing: false, videoId: '', listId: '', fallbackUrl: '', titles: new Set(), baseline: new Set(),
-                        graceUntil: 0, strikes: 0, failures: 0, timer: 0, lastVideoId: '', queueLength: 0 };
+                        graceUntil: 0, strikes: 0, failures: 0, timer: 0, lastVideoId: '', queueLength: 0, audioOnStage: null };
+        document.body.classList.toggle('stage-preview', isStagePreview);
+        stageChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-stage');
+        const STAGE_HEARTBEAT_TIMEOUT_MS = 3500;
+        let stageLastSeenAt = 0;
+        let stageAudioAvailable = false;
         const BG_MUSIC_GRACE_MS = 8000;      // after a start or a track change, the Windows session may lag behind
         const BG_MUSIC_STRIKES = 2;          // polls in a row that must see foreign media before the music is closed
         // ---- Music note wave ----
@@ -5398,11 +5420,112 @@
             try { bgMusic.player?.destroy(); } catch (error) { /* the frame may already be gone */ }
             document.getElementById('bg-music-container').innerHTML = '';
             Object.assign(bgMusic, { player: null, playing: false, videoId: '', listId: '', fallbackUrl: '', timer: 0,
-                                     strikes: 0, failures: 0, lastVideoId: '', queueLength: 0 });
+                                     strikes: 0, failures: 0, lastVideoId: '', queueLength: 0, audioOnStage: null });
             bgMusic.titles.clear();
             bgMusic.baseline.clear();
             syncBackgroundMusicUi();
+            publishStagePlayback(false);
             setTimeout(fetchNowPlaying, 500);
+        }
+
+        function stageIsConnected() {
+            return Date.now() - stageLastSeenAt < STAGE_HEARTBEAT_TIMEOUT_MS;
+        }
+
+        function syncBackgroundMusicAudioRoute() {
+            if (!bgMusic.player) return;
+            const audioOnStage = stageIsConnected() && stageAudioAvailable;
+            if (bgMusic.audioOnStage === audioOnStage) return;
+            bgMusic.audioOnStage = audioOnStage;
+            if (audioOnStage) bgMusic.player.mute();
+            else bgMusic.player.unMute();
+        }
+
+        function publishStagePlayback(playing = bgMusic.playing, positionOverride = null) {
+            if (!stageChannel) return;
+            const player = bgMusic.player;
+            const currentVideoId = player?.getVideoData?.()?.video_id || bgMusic.videoId;
+            const position = Number.isFinite(positionOverride) ? positionOverride : player?.getCurrentTime?.() || 0;
+            stageChannel.postMessage({
+                type: 'playback',
+                videoId: currentVideoId,
+                position,
+                status: currentVideoId ? (playing ? 'playing' : 'paused') : 'stopped',
+                sentAt: Date.now()
+            });
+        }
+
+        function publishStageClockWeather() {
+            if (!stageChannel || isStagePreview) return;
+            stageChannel.postMessage({
+                type: 'clock-weather-state',
+                date: document.getElementById('current-date').textContent,
+                timezone: settings.timezone,
+                weatherConnected: heroWeather.classList.contains('is-connected'),
+                weatherIcon: heroWeatherIcon.textContent,
+                rainVisible: !heroRainIcon.classList.contains('hidden'),
+                temperature: heroWeatherTemp.textContent
+            });
+        }
+
+        function applyStageClockWeather(message) {
+            stageClockWeatherReceived = true;
+            if (typeof message.timezone === 'string') settings.timezone = message.timezone;
+            if (typeof message.date === 'string') document.getElementById('current-date').textContent = message.date;
+            if (typeof message.weatherConnected !== 'boolean') return;
+
+            [heroWeather, miniWeather].forEach(element => element.classList.toggle('is-connected', message.weatherConnected));
+            [heroWeatherIcon, miniWeatherIcon].forEach(element => {
+                element.textContent = typeof message.weatherIcon === 'string' ? message.weatherIcon : '';
+            });
+            [heroRainIcon, miniRainIcon].forEach(element => {
+                element.classList.toggle('hidden', message.rainVisible !== true);
+            });
+            [heroWeatherTemp, miniWeatherTemp].forEach(element => {
+                element.textContent = typeof message.temperature === 'string' ? message.temperature : '';
+            });
+        }
+
+        if (stageChannel) {
+            stageChannel.addEventListener('message', event => {
+                const message = event.data;
+                if (isStagePreview && message?.type === 'clock-weather-state') {
+                    applyStageClockWeather(message);
+                    return;
+                }
+                if (isStagePreview) return;
+                if (message?.type === 'stage-ready') {
+                    stageLastSeenAt = Date.now();
+                    stageAudioAvailable = false;
+                    syncBackgroundMusicAudioRoute();
+                    publishStagePlayback();
+                    publishStageClockWeather();
+                    stageClockWeatherSent = true;
+                } else if (message?.type === 'stage-heartbeat') {
+                    stageLastSeenAt = Date.now();
+                    if (!stageClockWeatherSent) {
+                        publishStageClockWeather();
+                        stageClockWeatherSent = true;
+                    }
+                } else if (message?.type === 'stage-audio') {
+                    stageLastSeenAt = Date.now();
+                    stageAudioAvailable = message.available === true;
+                    syncBackgroundMusicAudioRoute();
+                } else if (message?.type === 'stage-offline') {
+                    stageLastSeenAt = 0;
+                    stageAudioAvailable = false;
+                    syncBackgroundMusicAudioRoute();
+                }
+            });
+            setInterval(() => {
+                if (stageLastSeenAt && !stageIsConnected()) {
+                    stageLastSeenAt = 0;
+                    stageAudioAvailable = false;
+                    syncBackgroundMusicAudioRoute();
+                }
+            }, 1000);
+        } else if (!isStagePreview) {
+            console.warn('Stage sync is unavailable because BroadcastChannel is not supported.');
         }
 
         function noteBackgroundMusicTrack() {
@@ -5414,6 +5537,7 @@
                 bgMusic.lastVideoId = data.video_id;
                 bgMusic.graceUntil = Date.now() + BG_MUSIC_GRACE_MS;
             }
+            publishStagePlayback();
         }
 
         // Is this Windows media session the hidden player itself?
@@ -5489,6 +5613,7 @@
             bgMusic.baseline = baseline;
             bgMusic.graceUntil = Date.now() + BG_MUSIC_GRACE_MS;
             bgMusic.titles.add(normalizeSongText(track.name));
+            publishStagePlayback(true, 0);
             const container = document.getElementById('bg-music-container');
             const target = document.createElement('div');
             container.appendChild(target);
@@ -5504,16 +5629,18 @@
                     playerVars,
                     events: {
                         onReady: event => {
-                            event.target.unMute();
+                            syncBackgroundMusicAudioRoute();
                             if (queue.length > 1) event.target.loadPlaylist({ playlist: queue, index: queueIndex, startSeconds: 0 });
                             else event.target.playVideo();
                             bgMusic.timer = setInterval(noteBackgroundMusicTrack, 1500);
                             syncBackgroundMusicUi();
+                            publishStagePlayback(true, 0);
                         },
                         onStateChange: event => {
                             bgMusic.playing = event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.BUFFERING;
                             if (event.data === YT.PlayerState.PLAYING) { bgMusic.failures = 0; noteBackgroundMusicTrack(); }
                             syncBackgroundMusicUi();
+                            publishStagePlayback();
                             setTimeout(fetchNowPlaying, 600);
                         },
                         onError: event => {
@@ -9142,7 +9269,7 @@
             backgroundYoutubePlayButton.disabled = true;
             backgroundYoutubeMuteButton.disabled = true;
             container.innerHTML = '';
-            if (!url) return;
+            if (!url || isStagePreview) return;
 
             const youtubeVideoId = getYouTubeVideoId(url);
             if (youtubeVideoId) {
@@ -9154,7 +9281,7 @@
                     controls: '0',
                     enablejsapi: '1',
                     loop: '1',
-                    mute: settings.bgMuted ? '1' : '0',
+                    mute: settings.bgMuted || isStagePreview ? '1' : '0',
                     playlist: youtubeVideoId,
                     playsinline: '1',
                     rel: '0'
@@ -9173,7 +9300,7 @@
                             onReady: event => {
                                 if (!container.contains(frame)) return;
                                 event.target.setVolume(settings.bgVolume);
-                                if (settings.bgMuted) event.target.mute();
+                                if (settings.bgMuted || isStagePreview) event.target.mute();
                                 else event.target.unMute();
                                 backgroundYoutubePlayButton.disabled = false;
                                 backgroundYoutubeMuteButton.disabled = false;
@@ -9338,6 +9465,7 @@
         function applySettings() {
             document.getElementById('clock-label').textContent = computeClockLabel(settings.timezone);
             applyBackgroundMedia(settings.bgUrl);
+            publishStageClockWeather();
             fetchWeather();
         }
         applyBackgroundMedia(settings.bgUrl);
@@ -9718,7 +9846,7 @@
             if (minuteKey === lastAnnouncementMinute) return;
             lastAnnouncementMinute = minuteKey;
 
-            if (!settings.announcementsEnabled) return;
+            if (isStagePreview || !settings.announcementsEnabled) return;
             const { h, m } = getTimeParts(settings.timezone);
             const time = `${h}:${m}`;
             if (!settings.announcementTimes.includes(time)) return;
@@ -9784,6 +9912,7 @@
                 const dateStr = `${day}/${month}/${year} (${weekday})`;
                 if (currentDateEl.textContent !== dateStr) {
                     currentDateEl.textContent = dateStr;
+                    publishStageClockWeather();
                 }
             }
 
@@ -9792,6 +9921,7 @@
         updateClock();
 
         async function fetchWeather() {
+            if (isStagePreview && stageClockWeatherReceived) return;
             const LAT = settings.lat;
             const LON = settings.lon;
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current_weather=true&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
@@ -9825,6 +9955,7 @@
 
             try {
                 const data = await fetchJSON(url);
+                if (isStagePreview && stageClockWeatherReceived) return;
 
                 const current = data.current_weather;
                 const [desc, emoji] = codes[current.weathercode] || ["Unknown", "❓"];
@@ -9849,6 +9980,7 @@
                 heroRainIcon.classList.toggle('hidden', precipNow <= 50);
                 heroWeatherTemp.textContent = `${Math.round(current.temperature)}°`;
                 heroWeather.classList.add('is-connected');
+                publishStageClockWeather();
 
                 const boardForecast = [];
                 for (let i = nowIdx + 1; i < data.hourly.time.length && boardForecast.length < 8; i++) {
@@ -9873,9 +10005,11 @@
                 rerenderCards();
 
             } catch (err) {
+                if (isStagePreview && stageClockWeatherReceived) return;
                 console.error("Weather error:", err);
                 miniWeather.classList.remove('is-connected');
                 heroWeather.classList.remove('is-connected');
+                publishStageClockWeather();
                 boardWeatherData = {
                     city: settings.city,
                     emoji: '',

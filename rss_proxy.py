@@ -52,6 +52,7 @@ from system_usage import read_system_usage
 
 app = FastAPI(title="RSS Proxy")
 DASHBOARD_FILE = Path(__file__).with_name("dashboard.html")
+STAGE_FILE = Path(__file__).with_name("stage.html")
 RSS_LIST_FILE = Path(__file__).with_name("rss_list.txt")
 MEDIA_EXTENSIONS = {
     ".avif", ".gif", ".jpeg", ".jpg", ".mp4", ".mov", ".ogg",
@@ -221,7 +222,12 @@ def _fetch_rss_content(url: str) -> bytes:
 @app.get("/", include_in_schema=False)
 @app.get("/dashboard.html", include_in_schema=False)
 async def dashboard():
-    return FileResponse(DASHBOARD_FILE, media_type="text/html")
+    return FileResponse(DASHBOARD_FILE, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/stage", include_in_schema=False)
+async def stage():
+    return FileResponse(STAGE_FILE, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/rss_list.txt", include_in_schema=False)

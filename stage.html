@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WeatherBoard Stage</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body, #idle-dashboard, #video-layer, #stage-player {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+        }
+        body { overflow: hidden; background: #000; }
+        #idle-dashboard {
+            position: fixed;
+            inset: 0;
+            border: 0;
+            pointer-events: none;
+        }
+        #video-layer {
+            position: fixed;
+            inset: 0;
+            display: none;
+            background: #000;
+        }
+        #stage-player { position: absolute; inset: 0; }
+        #stage-player iframe { width: 100%; height: 100%; border: 0; }
+        body.is-playing #idle-dashboard { visibility: hidden; }
+        body.is-playing #video-layer { display: block; }
+    </style>
+</head>
+<body>
+    <iframe id="idle-dashboard" src="/?stage-preview=1" title="WeatherBoard dashboard"></iframe>
+    <div id="video-layer" aria-hidden="true">
+        <div id="stage-player"></div>
+    </div>
+    <script>
+        const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-stage');
+        const videoIdPattern = /^[\w-]{11}$/;
+        let desiredPlayback = null;
+        let player = null;
+        let playerReady = false;
+        let playerVideoId = '';
+        let audioBlocked = false;
+        let apiPromise = null;
+
+        function reportAudioAvailability(available) {
+            channel?.postMessage({ type: 'stage-audio', available });
+        }
+
+        function loadYouTubeIframeApi() {
+            if (window.YT?.Player) return Promise.resolve(window.YT);
+            if (apiPromise) return apiPromise;
+            apiPromise = new Promise((resolve, reject) => {
+                window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+                const script = document.createElement('script');
+                script.src = 'https://www.youtube.com/iframe_api';
+                script.onerror = () => reject(new Error('Could not load the YouTube iframe API'));
+                document.head.appendChild(script);
+            });
+            return apiPromise;
+        }
+
+        function setStageVisible(visible) {
+            document.body.classList.toggle('is-playing', visible);
+            document.getElementById('video-layer').setAttribute('aria-hidden', String(!visible));
+        }
+
+        function playbackPosition() {
+            if (!desiredPlayback || !Number.isFinite(desiredPlayback.position)) return 0;
+            const elapsed = desiredPlayback.status === 'playing'
+                ? Math.max(0, Date.now() - desiredPlayback.sentAt) / 1000
+                : 0;
+            return Math.max(0, desiredPlayback.position + elapsed);
+        }
+
+        function applyPlayback() {
+            const desired = desiredPlayback;
+            if (!desired || desired.status !== 'playing' || !videoIdPattern.test(desired.videoId || '')) {
+                setStageVisible(false);
+                if (playerReady && player?.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo();
+                return;
+            }
+
+            setStageVisible(true);
+            if (!playerReady) return;
+            if (playerVideoId !== desired.videoId) {
+                playerVideoId = desired.videoId;
+                audioBlocked = false;
+                reportAudioAvailability(false);
+                player.unMute();
+                player.setVolume(100);
+                player.loadVideoById({ videoId: playerVideoId, startSeconds: playbackPosition() });
+                return;
+            }
+
+            const state = player.getPlayerState();
+            if (state !== window.YT.PlayerState.PLAYING && state !== window.YT.PlayerState.BUFFERING) {
+                player.playVideo();
+            }
+            const actualPosition = player.getCurrentTime();
+            if (Number.isFinite(actualPosition) && Math.abs(actualPosition - playbackPosition()) > 1.5) {
+                player.seekTo(playbackPosition(), true);
+            }
+        }
+
+        function ensurePlayer() {
+            if (player || !desiredPlayback?.videoId) return;
+            loadYouTubeIframeApi().then(YT => {
+                if (player || !desiredPlayback?.videoId) return;
+                playerVideoId = desiredPlayback.videoId;
+                player = new YT.Player('stage-player', {
+                    width: window.innerWidth,
+                    height: window.innerHeight,
+                    videoId: playerVideoId,
+                    playerVars: {
+                        autoplay: 1,
+                        controls: 0,
+                        playsinline: 1,
+                        rel: 0,
+                        origin: window.location.origin
+                    },
+                    events: {
+                        onReady: event => {
+                            playerReady = true;
+                            event.target.unMute();
+                            event.target.setVolume(100);
+                            applyPlayback();
+                        },
+                        onStateChange: event => {
+                            if (event.data === YT.PlayerState.PLAYING) {
+                                reportAudioAvailability(!audioBlocked);
+                            }
+                        },
+                        onAutoplayBlocked: () => {
+                            audioBlocked = true;
+                            player.mute();
+                            reportAudioAvailability(false);
+                            if (desiredPlayback?.status === 'playing') player.playVideo();
+                        },
+                        onError: event => {
+                            console.warn('The stage could not embed this YouTube video:', event.data);
+                            setStageVisible(false);
+                            reportAudioAvailability(false);
+                        }
+                    }
+                });
+            }).catch(error => {
+                console.error(error);
+                setStageVisible(false);
+                reportAudioAvailability(false);
+            });
+        }
+
+        if (channel) {
+            channel.addEventListener('message', event => {
+                const message = event.data;
+                if (message?.type !== 'playback') return;
+                desiredPlayback = message;
+                if (message.status === 'playing' && videoIdPattern.test(message.videoId || '')) ensurePlayer();
+                applyPlayback();
+            });
+            channel.postMessage({ type: 'stage-ready' });
+            channel.postMessage({ type: 'stage-heartbeat' });
+            setInterval(() => channel.postMessage({ type: 'stage-heartbeat' }), 1000);
+            window.addEventListener('pagehide', () => channel.postMessage({ type: 'stage-offline' }));
+        } else {
+            console.error('Stage sync is unavailable because BroadcastChannel is not supported.');
+        }
+
+        setInterval(applyPlayback, 1000);
+        window.addEventListener('resize', () => {
+            if (playerReady) player.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
