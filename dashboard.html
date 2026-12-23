@@ -5739,11 +5739,12 @@
         // Windows only hands over a small, soft thumbnail. While YT Music is the source (its web app reports an id
         // such as "music.youtube.com-…") a proper cover is used instead, found in this order:
         //   1. an Album shelf on the dashboard that has the playing song on one of its albums (nothing to look up);
-        //   2. a YT Music search for the song: GET /now-playing-art?title=&artist=&duration= -> { found, cover, album }
+        //   2. a YT Music search for the song: GET /now-playing-art?title=&artist=&duration= -> { found, cover, album, artist }
         //      (see album_shelf.py).
         // A browser tab reports only "Microsoft Edge", so it keeps the Windows thumbnail.
         // origin: '' none yet, 'album' from the hidden player's queue, 'shelf' from a title match, 'search' from lookup.
         const nowPlayingArt = { trackKey: '', url: '', origin: '', videoId: '', failed: new Set() };
+        const nowPlayingArtist = { trackKey: '', name: '', origin: '' };
         let nowPlayingArtLookup = '';   // the track a search was last started for
 
         function isYouTubeMusicSource(data) {
@@ -5752,6 +5753,22 @@
 
         function nowPlayingTrackKey(data) {
             return `${data.title || ''}\u0000${data.artist || ''}`;
+        }
+
+        function preferredNowPlayingArtist(data) {
+            return nowPlayingArtist.trackKey === nowPlayingTrackKey(data) ? nowPlayingArtist.name : '';
+        }
+
+        function setPreferredNowPlayingArtist(name, origin) {
+            nowPlayingArtist.name = typeof name === 'string' ? name.trim() : '';
+            nowPlayingArtist.origin = nowPlayingArtist.name ? origin : '';
+        }
+
+        function applyNowPlayingArtist() {
+            const data = nowPlayingData;
+            document.querySelectorAll('.board-now-playing .board-np-artist').forEach(element => {
+                element.textContent = data?.active ? (preferredNowPlayingArtist(data) || data.artist || '') : '';
+            });
         }
 
         function normalizeSongText(text) {
@@ -5787,7 +5804,7 @@
             for (const card of activeBoardCards().filter(item => item.typeId === 'album-shelf')) {
                 for (const album of card.albums || []) {
                     if (album.cover && album.tracks.some(track => getYouTubeVideoId(track.url) === videoId)) {
-                        return { cover: album.cover, videoId };
+                        return { cover: album.cover, artist: album.artist, videoId };
                     }
                 }
             }
@@ -5820,11 +5837,13 @@
                             const gap = Math.abs(seconds - wantedSeconds);
                             score += gap <= 3 ? 2 : gap <= 15 ? 1 : 0;
                         }
-                        if (score >= 8 && (!best || score > best.score)) best = { cover: album.cover, score };
+                        if (score >= 8 && (!best || score > best.score)) {
+                            best = { cover: album.cover, artist: album.artist, score };
+                        }
                     });
                 });
             });
-            return best ? best.cover : '';
+            return best;
         }
 
         // Which picture the card should show right now: the YT Music cover when there is one, else the Windows thumbnail.
@@ -5887,6 +5906,7 @@
             const data = nowPlayingData;
             shelfHandoff = {
                 cover: album.cover,
+                artist: album.artist,
                 track: track.name,
                 at: Date.now(),
                 baselineKey: data?.active ? nowPlayingTrackKey(data) : '',   // what was playing at the click
@@ -5894,6 +5914,7 @@
             };
             if (data?.active && shelfHandoffActive(data)) {   // the song may already be playing
                 resolveNowPlayingArt(data);
+                applyNowPlayingArtist();
                 document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
             }
         }
@@ -5923,32 +5944,39 @@
                 nowPlayingArt.origin = '';
                 nowPlayingArt.videoId = '';
                 nowPlayingArt.failed.clear();
+                nowPlayingArtist.trackKey = trackKey;
+                nowPlayingArtist.name = '';
+                nowPlayingArtist.origin = '';
             }
             const albumMatch = findBackgroundMusicAlbumCover();
             if (albumMatch && !nowPlayingArt.failed.has(albumMatch.cover)) {
                 nowPlayingArt.url = albumMatch.cover;
                 nowPlayingArt.origin = 'album';
                 nowPlayingArt.videoId = albumMatch.videoId;
+                setPreferredNowPlayingArtist(albumMatch.artist, 'album');
                 return;
             }
             if (nowPlayingArt.origin === 'album') {
                 nowPlayingArt.url = '';
                 nowPlayingArt.origin = '';
                 nowPlayingArt.videoId = '';
+                if (nowPlayingArtist.origin === 'album') setPreferredNowPlayingArtist('', '');
             }
             if (nowPlayingArt.origin === 'click') return;
             const handed = handoffCoverFor(data);
             if (handed) {
                 nowPlayingArt.url = handed;
                 nowPlayingArt.origin = 'click';
+                setPreferredNowPlayingArtist(shelfHandoff.artist, 'click');
                 return;
             }
             if (!isYouTubeMusicSource(data)) return;   // from here on only YT Music's own app is handled
             if (nowPlayingArt.origin !== 'shelf') {
                 const shelfCover = findShelfCover(data);
                 if (shelfCover) {
-                    nowPlayingArt.url = shelfCover;
+                    nowPlayingArt.url = shelfCover.cover;
                     nowPlayingArt.origin = 'shelf';
+                    setPreferredNowPlayingArtist(shelfCover.artist, 'shelf');
                     return;
                 }
             }
@@ -5958,23 +5986,27 @@
         async function lookupNowPlayingArt(data, trackKey) {
             if (nowPlayingArtLookup === trackKey) return;   // once per track, not once per poll
             nowPlayingArtLookup = trackKey;
-            const playing = { title: data.title, artist: data.artist, duration: data.duration };
+            const artist = preferredNowPlayingArtist(data) || data.artist || '';
+            const playing = { title: data.title, artist, duration: data.duration };
             if (activeBoardCards().some(card => card.typeId === 'album-shelf' && card.albums?.length)) {
                 console.info('Now playing: no Album shelf album matched', playing, '- searching YT Music');
             }
             try {
                 const url = new URL('/now-playing-art', getNowPlayingEndpoint());
                 url.searchParams.set('title', data.title);
-                url.searchParams.set('artist', data.artist || '');
+                url.searchParams.set('artist', artist);
                 if (Number.isFinite(data.duration)) url.searchParams.set('duration', String(Math.round(data.duration)));
                 const response = await fetch(url);
                 if (!response.ok) throw new Error(`Now playing art API returned HTTP ${response.status}`);
                 const result = await response.json();
                 if (nowPlayingArt.trackKey !== trackKey) return;   // the track changed while waiting
                 if (result.found && isWebUrl(result.cover)) {
-                    if (nowPlayingArt.origin !== 'shelf' && nowPlayingArt.origin !== 'click' && !nowPlayingArt.failed.has(result.cover)) {
+                    if (nowPlayingArt.origin !== 'album' && nowPlayingArt.origin !== 'shelf'
+                        && nowPlayingArt.origin !== 'click' && !nowPlayingArt.failed.has(result.cover)) {
                         nowPlayingArt.url = result.cover;
                         nowPlayingArt.origin = 'search';
+                        setPreferredNowPlayingArtist(result.artist, 'search');
+                        applyNowPlayingArtist();
                         document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
                     }
                 } else {
@@ -6004,7 +6036,9 @@
                 panel.querySelector('.board-np-title').textContent = active
                     ? (data.title || 'Unknown title')
                     : error ? 'Media unavailable' : '';
-                panel.querySelector('.board-np-artist').textContent = active ? data.artist : '';
+                panel.querySelector('.board-np-artist').textContent = active
+                    ? (preferredNowPlayingArtist(data) || data.artist || '')
+                    : '';
                 element.title = error || '';
 
                 applyNowPlayingCover(panel);

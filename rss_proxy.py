@@ -44,7 +44,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from album_shelf import scan_album_shelf
+from album_shelf import lookup_song_cover, scan_album_shelf
 #from qr import create_qr_png
 from manga_share import TOKEN_TTL_SECONDS, build_archive, create_share, lan_host, lookup_share
 from manga_shelf import scan_manga_shelf
@@ -303,6 +303,20 @@ def album_shelf(request: Request, path: str = Query("album.txt", min_length=1, m
         raise HTTPException(status_code=500, detail=str(error)) from error
     except OSError as error:
         raise HTTPException(status_code=500, detail=f"Could not read the album list: {error}") from error
+
+
+@app.get("/now-playing-art", include_in_schema=False)
+def now_playing_art(
+    request: Request,
+    title: str = Query(..., min_length=1, max_length=300),
+    artist: str = Query("", max_length=300),
+    duration: int | None = Query(None, ge=0, le=86400),
+):
+    _require_local_page(request, "Now playing art")
+    try:
+        return lookup_song_cover(title, artist, duration)
+    except RuntimeError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
 
 
 def _client_ip(request: Request):

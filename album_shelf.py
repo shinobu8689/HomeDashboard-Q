@@ -405,9 +405,8 @@ def _score_song(result, title, artist, duration):
     return score
 
 
-# Languages YouTube Music is asked to search in for a playing song's cover, in order. English comes first because
-# searching with TITLE_LANGUAGE ("ja") could miss titles; Japanese is the second chance. Albums still use TITLE_LANGUAGE.
-COVER_LANGUAGES = ("en", "ja")
+# Prefer Japanese artist/title metadata when available, then fall back to English results.
+COVER_LANGUAGES = ("ja", "en")
 _search_clients = {}   # one ytmusicapi client per language, made on first use and kept
 
 
