@@ -940,6 +940,7 @@
         .board-card.board-card-now-playing {
             display: block;
             padding: 0;
+            border: 0;
         }
 
         .board-now-playing {
@@ -1106,6 +1107,12 @@
             visibility: hidden;
         }
 
+        /* Nothing to control: no buttons. */
+        .board-now-playing[data-state="idle"] .board-np-controls,
+        .board-now-playing[data-state="error"] .board-np-controls {
+            visibility: hidden;
+        }
+
         .board-np-controls {
             display: flex;
             flex: none;
@@ -1152,17 +1159,19 @@
             background: rgba(255,255,255,0.12);
         }
 
-        /* 1x1: inset rounded cover, title bottom-left, controls bottom-right, progress bar on the bottom edge */
+        /* 1x1: full-size rounded cover, title bottom-left, controls bottom-right, progress bar on the bottom edge */
         .board-card.board-card-now-playing.size-1x1 .board-now-playing {
             display: block;
-            width: 92%;
-            height: 92%;
-            margin: 4%;
+            width: 100%;
+            height: 100%;
+            margin: 0;
             padding: 0;
-            border-radius: 11%;
+            border-radius: inherit;
             container-type: size;
             isolation: isolate;
         }
+
+        .board-card.board-card-now-playing.size-1x1 { border-radius: 11%; }
 
         .size-1x1 .board-np-art { position: absolute; inset: 0; z-index: 0; }
 
@@ -1211,8 +1220,8 @@
             line-height: 1.3;
         }
 
-        .size-1x1 .board-np-title { background: rgba(0,0,0,0.55); font-size: 6.2cqmin; font-weight: 700; }
-        .size-1x1 .board-np-artist { background: rgba(12,20,70,0.6); font-size: 5cqmin; }
+        .size-1x1 .board-np-title { font-size: 6.2cqmin; font-weight: 700; }
+        .size-1x1 .board-np-artist { font-size: 5cqmin; }
         .size-1x1 .board-now-playing.has-art .board-np-artist { color: rgba(255,255,255,0.75); }
         .size-1x1 .board-np-title:empty,
         .size-1x1 .board-np-artist:empty { display: none; }
