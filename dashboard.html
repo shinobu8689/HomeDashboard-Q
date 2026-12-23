@@ -5742,8 +5742,8 @@
         //   2. a YT Music search for the song: GET /now-playing-art?title=&artist=&duration= -> { found, cover, album }
         //      (see album_shelf.py).
         // A browser tab reports only "Microsoft Edge", so it keeps the Windows thumbnail.
-        // origin: '' none yet, 'shelf' from an Album shelf, 'search' from the search.
-        const nowPlayingArt = { trackKey: '', url: '', origin: '', failed: new Set() };
+        // origin: '' none yet, 'album' from the hidden player's queue, 'shelf' from a title match, 'search' from lookup.
+        const nowPlayingArt = { trackKey: '', url: '', origin: '', videoId: '', failed: new Set() };
         let nowPlayingArtLookup = '';   // the track a search was last started for
 
         function isYouTubeMusicSource(data) {
@@ -5774,6 +5774,24 @@
         function clockSeconds(text) {
             const match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(String(text || '').trim());
             return match ? Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
+        }
+
+        function backgroundMusicVideoId() {
+            return bgMusic.player?.getVideoData?.()?.video_id || '';
+        }
+
+        // Match the hidden player's current video against Album shelf URLs, so queue changes use the right album art.
+        function findBackgroundMusicAlbumCover() {
+            const videoId = backgroundMusicVideoId();
+            if (!videoId) return null;
+            for (const card of activeBoardCards().filter(item => item.typeId === 'album-shelf')) {
+                for (const album of card.albums || []) {
+                    if (album.cover && album.tracks.some(track => getYouTubeVideoId(track.url) === videoId)) {
+                        return { cover: album.cover, videoId };
+                    }
+                }
+            }
+            return null;
         }
 
         // The cover of the Album shelf album that has the playing song. A song with a music video plays under the
@@ -5814,7 +5832,9 @@
             const data = nowPlayingData;
             if (!data?.active) return { key: '', url: '', source: '' };
             if (nowPlayingArt.url && nowPlayingArt.trackKey === nowPlayingTrackKey(data)
-                && (isYouTubeMusicSource(data) || nowPlayingArt.origin === 'click')) {
+                && (nowPlayingArt.origin === 'album'
+                    ? nowPlayingArt.videoId === backgroundMusicVideoId()
+                    : isYouTubeMusicSource(data) || nowPlayingArt.origin === 'click')) {
                 return { key: `yt:${nowPlayingArt.url}`, url: nowPlayingArt.url, source: 'yt' };
             }
             if (data.hasThumbnail && data.thumbnailKey) {
@@ -5901,7 +5921,20 @@
                 nowPlayingArt.trackKey = trackKey;
                 nowPlayingArt.url = '';
                 nowPlayingArt.origin = '';
+                nowPlayingArt.videoId = '';
                 nowPlayingArt.failed.clear();
+            }
+            const albumMatch = findBackgroundMusicAlbumCover();
+            if (albumMatch && !nowPlayingArt.failed.has(albumMatch.cover)) {
+                nowPlayingArt.url = albumMatch.cover;
+                nowPlayingArt.origin = 'album';
+                nowPlayingArt.videoId = albumMatch.videoId;
+                return;
+            }
+            if (nowPlayingArt.origin === 'album') {
+                nowPlayingArt.url = '';
+                nowPlayingArt.origin = '';
+                nowPlayingArt.videoId = '';
             }
             if (nowPlayingArt.origin === 'click') return;
             const handed = handoffCoverFor(data);
@@ -5958,7 +5991,7 @@
             nowPlayingFetchedAt = performance.now();
             const active = Boolean(data?.active);
             const playing = active && data.status === 'playing';
-            if (isYouTubeMusicSource(data) || shelfHandoffActive(data)) resolveNowPlayingArt(data);
+            if (isYouTubeMusicSource(data) || shelfHandoffActive(data) || bgMusic.player) resolveNowPlayingArt(data);
             evaluateBackgroundMusic(data);
 
             activeBoardCards().filter(card => card.typeId === 'now-playing').forEach(card => {
