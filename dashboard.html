@@ -427,6 +427,173 @@
             display: none !important;
         }
 
+        body.stage-now-playing #viewport,
+        body.stage-now-playing #clock-container {
+            display: none !important;
+        }
+
+        #stage-now-playing-card {
+            display: none;
+        }
+
+        body.stage-now-playing #stage-now-playing-card {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: #000;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-now-playing {
+            display: block;
+            gap: 0;
+            padding: 0;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-art {
+            position: absolute;
+            top: 50%;
+            left: 7.5vw;
+            width: min(37.73vw, 59.4vh);
+            height: min(37.73vw, 59.4vh);
+            flex: none;
+            transform: translateY(-50%);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-info {
+            position: absolute;
+            top: 41.5vh;
+            right: 17vw;
+            left: 46.1vw;
+            align-self: auto;
+            padding: 0;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-source,
+        body.stage-now-playing #stage-now-playing-card .board-np-controls {
+            display: none;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-track {
+            position: absolute;
+            top: 58.3vh;
+            right: 17vw;
+            left: 46.1vw;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-times {
+            position: absolute;
+            top: 63.1vh;
+            right: 17vw;
+            left: 46.1vw;
+            margin: 0;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-source {
+            font-size: clamp(1rem, 1.8vw, 2rem);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-title {
+            font-size: clamp(2rem, 4.5vw, 5.5rem);
+            white-space: nowrap;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-track {
+            display: inline-flex;
+            width: max-content;
+            white-space: nowrap;
+            vertical-align: top;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-primary,
+        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-copy {
+            flex: none;
+            white-space: nowrap;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-primary {
+            max-width: var(--stage-title-available-width);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-copy {
+            margin-left: 1em;
+            visibility: hidden;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-track {
+            animation: stage-now-playing-title-scroll var(--stage-title-scroll-duration) linear infinite;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-primary {
+            max-width: none;
+            overflow: visible;
+            text-overflow: clip;
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-copy {
+            visibility: visible;
+        }
+
+        @keyframes stage-now-playing-title-scroll {
+            0%, 15% { transform: translateX(0); }
+            100% { transform: translateX(var(--stage-title-scroll-distance)); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-track {
+                animation: none;
+            }
+
+            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-primary {
+                max-width: var(--stage-title-available-width);
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-copy {
+                visibility: hidden;
+            }
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-artist {
+            font-size: clamp(1.25rem, 2.5vw, 3rem);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-track {
+            height: clamp(24px, 3vw, 48px);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-rail {
+            height: clamp(6px, 0.6vw, 10px);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-times {
+            font-size: clamp(0.9rem, 1.5vw, 1.5rem);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-btn {
+            width: clamp(56px, 6vw, 100px);
+            height: clamp(56px, 6vw, 100px);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-btn.play {
+            width: clamp(72px, 7vw, 120px);
+            height: clamp(64px, 6vw, 100px);
+        }
+
+        body.stage-now-playing #stage-now-playing-card .board-np-btn svg {
+            width: 52%;
+            height: 52%;
+        }
+
         .board-np-btn[hidden] {
             display: none;
         }
@@ -4418,6 +4585,7 @@
                             <button type="button" class="settings-tab active" data-tab="general">General</button>
                             <button type="button" class="settings-tab" data-tab="announcements">Time Announcements</button>
                             <button type="button" class="settings-tab" data-tab="weather">Weather</button>
+                            <button type="button" class="settings-tab" data-tab="stage">Stage</button>
                         </div>
 
                         <div class="flex-1 min-w-0">
@@ -4534,6 +4702,18 @@
                                 </div>
                             </div>
 
+                            <div class="settings-panel hidden h-[260px] overflow-y-auto pr-2" data-panel="stage">
+                                <div class="settings-group">
+                                    <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Stage display</p>
+                                    <label class="settings-label" for="setting-stage-display">Playback display style</label>
+                                    <select id="setting-stage-display" class="settings-input">
+                                        <option value="youtube">1. YouTube music video (current)</option>
+                                        <option value="now-playing">2. Large now playing widget</option>
+                                    </select>
+                                    <p class="text-xs text-[var(--text-muted)] mt-2">Choose what the Stage screen shows during playback. When idle, it continues to show the clock, date, and weather.</p>
+                                </div>
+                            </div>
+
                         </div>
                     </div>
 
@@ -4547,6 +4727,7 @@
     </div>
 
     <div id="ha-tab" role="button" tabindex="0" aria-label="Open Home Assistant" aria-expanded="false"><span></span></div>
+    <div id="stage-now-playing-card" class="board-card board-card-now-playing size-2x1" data-card-id="stage-now-playing" aria-label="Now playing"></div>
 
     <div id="ha-popup" aria-hidden="true" inert>
         <div id="ha-popup-panel" role="dialog" aria-label="Home Assistant">
@@ -4581,7 +4762,9 @@
 
     <script>
         let currentPage = 1;
-        const isStagePreview = new URLSearchParams(window.location.search).get('stage-preview') === '1';
+        const stageQuery = new URLSearchParams(window.location.search);
+        const isStagePreview = stageQuery.get('stage-preview') === '1';
+        const isStageNowPlaying = isStagePreview && stageQuery.get('stage-now-playing') === '1';
         let stageClockWeatherReceived = false;
         let stageClockWeatherSent = false;
         let stageChannel = null;
@@ -5132,6 +5315,12 @@
             return pagesMode ? panelCards : boardCards;
         }
 
+        function nowPlayingCards() {
+            const cards = activeBoardCards().filter(card => card.typeId === 'now-playing');
+            if (isStageNowPlaying) cards.push({ id: 'stage-now-playing', typeId: 'now-playing' });
+            return cards;
+        }
+
         function rerenderCards() {
             if (layoutMode === 'split') {
                 renderBoard();
@@ -5341,6 +5530,7 @@
         let nowPlayingFetchedAt = 0;
         let nowPlayingScrub = null;
         let isNowPlayingLoading = false;
+        let stageNowPlayingArtwork = null;
 
         // ---- Background YT music ----
         // music.youtube.com refuses to load inside an iframe, so the song is played through YouTube's embedded
@@ -5349,6 +5539,7 @@
         var bgMusic = { player: null, playing: false, videoId: '', listId: '', fallbackUrl: '', titles: new Set(), baseline: new Set(),
                         graceUntil: 0, strikes: 0, failures: 0, timer: 0, lastVideoId: '', queueLength: 0, audioOnStage: null };
         document.body.classList.toggle('stage-preview', isStagePreview);
+        document.body.classList.toggle('stage-now-playing', isStageNowPlaying);
         stageChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-stage');
         const STAGE_HEARTBEAT_TIMEOUT_MS = 3500;
         let stageLastSeenAt = 0;
@@ -5493,7 +5684,53 @@
                     applyStageClockWeather(message);
                     return;
                 }
+                if (isStageNowPlaying && message?.type === 'now-playing-handoff') {
+                    if (typeof message.cover !== 'string' || !/^https?:\/\//i.test(message.cover) ||
+                        typeof message.artist !== 'string' || typeof message.track !== 'string' ||
+                        typeof message.baselineKey !== 'string' || !Number.isFinite(message.at)) {
+                        console.warn('Ignoring an invalid Stage now-playing handoff.');
+                        return;
+                    }
+                    shelfHandoff = {
+                        cover: message.cover,
+                        artist: message.artist,
+                        track: message.track,
+                        baselineKey: message.baselineKey,
+                        at: message.at,
+                        used: false
+                    };
+                    if (nowPlayingData?.active && shelfHandoffActive(nowPlayingData)) {
+                        resolveNowPlayingArt(nowPlayingData);
+                        applyNowPlayingArtist();
+                        document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
+                    }
+                    return;
+                }
+                if (isStageNowPlaying && message?.type === 'stage-now-playing-artwork') {
+                    if (typeof message.trackKey !== 'string' ||
+                        typeof message.cover !== 'string' ||
+                        (message.cover && !/^https?:\/\//i.test(message.cover)) ||
+                        typeof message.artist !== 'string') {
+                        console.warn('Ignoring invalid Stage now-playing artwork.');
+                        return;
+                    }
+                    stageNowPlayingArtwork = {
+                        trackKey: message.trackKey,
+                        cover: message.cover,
+                        artist: message.artist
+                    };
+                    if (nowPlayingData?.active) {
+                        applyStageNowPlayingArtwork(nowPlayingData);
+                        applyNowPlayingArtist();
+                        document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
+                    }
+                    return;
+                }
                 if (isStagePreview) return;
+                if (message?.type === 'stage-now-playing-ready') {
+                    publishStageNowPlayingArtwork();
+                    return;
+                }
                 if (message?.type === 'stage-ready') {
                     stageLastSeenAt = Date.now();
                     stageAudioAvailable = false;
@@ -5593,7 +5830,7 @@
 
         // Starts a song in the hidden player. Returns false when it cannot (no Now Playing card to stop it with).
         function playMusicInBackground(track, album) {
-            if (!activeBoardCards().some(card => card.typeId === 'now-playing')) return false;
+            if (!nowPlayingCards().length) return false;
             const videoId = getYouTubeVideoId(track.url);
             if (!videoId) return false;
             const listId = getYouTubePlaylistId(track.url) || '';
@@ -5862,6 +6099,10 @@
             syncBackgroundMusicUi();
         }
 
+        if (isStageNowPlaying) {
+            renderNowPlaying({ id: 'stage-now-playing', typeId: 'now-playing' }, document.getElementById('stage-now-playing-card'));
+        }
+
         // ---- YT Music cover art ----
         // Windows only hands over a small, soft thumbnail. While YT Music is the source (its web app reports an id
         // such as "music.youtube.com-…") a proper cover is used instead, found in this order:
@@ -5873,6 +6114,7 @@
         const nowPlayingArt = { trackKey: '', url: '', origin: '', videoId: '', failed: new Set() };
         const nowPlayingArtist = { trackKey: '', name: '', origin: '' };
         let nowPlayingArtLookup = '';   // the track a search was last started for
+        if (isStageNowPlaying) stageChannel?.postMessage({ type: 'stage-now-playing-ready' });
 
         function isYouTubeMusicSource(data) {
             return Boolean(data?.active) && /music\.youtube\.com|youtube\s*music/i.test(data.app || '');
@@ -5884,6 +6126,27 @@
 
         function preferredNowPlayingArtist(data) {
             return nowPlayingArtist.trackKey === nowPlayingTrackKey(data) ? nowPlayingArtist.name : '';
+        }
+
+        function applyStageNowPlayingArtwork(data) {
+            const artwork = stageNowPlayingArtwork;
+            if (!data || !isStageNowPlaying || !artwork || artwork.trackKey !== nowPlayingTrackKey(data)) return;
+            nowPlayingArt.trackKey = artwork.trackKey;
+            nowPlayingArt.url = artwork.cover;
+            nowPlayingArt.origin = artwork.cover ? 'click' : '';
+            nowPlayingArt.videoId = '';
+            nowPlayingArt.failed.clear();
+            nowPlayingArtist.trackKey = artwork.trackKey;
+            setPreferredNowPlayingArtist(artwork.artist, 'click');
+        }
+
+        function publishStageNowPlayingArtwork(data = nowPlayingData) {
+            if (!stageChannel || isStagePreview || !data?.active) return;
+            const trackKey = nowPlayingTrackKey(data);
+            const cover = nowPlayingArt.trackKey === trackKey ? nowPlayingArt.url : '';
+            const artist = preferredNowPlayingArtist(data);
+            if (!cover && !artist) return;
+            stageChannel.postMessage({ type: 'stage-now-playing-artwork', trackKey, cover, artist });
         }
 
         function setPreferredNowPlayingArtist(name, origin) {
@@ -6039,6 +6302,9 @@
                 baselineKey: data?.active ? nowPlayingTrackKey(data) : '',   // what was playing at the click
                 used: false
             };
+            if (!isStagePreview) {
+                stageChannel?.postMessage({ type: 'now-playing-handoff', ...shelfHandoff });
+            }
             if (data?.active && shelfHandoffActive(data)) {   // the song may already be playing
                 resolveNowPlayingArt(data);
                 applyNowPlayingArtist();
@@ -6135,6 +6401,7 @@
                         setPreferredNowPlayingArtist(result.artist, 'search');
                         applyNowPlayingArtist();
                         document.querySelectorAll('.board-now-playing').forEach(applyNowPlayingCover);
+                        publishStageNowPlayingArtwork(nowPlayingData);
                     }
                 } else {
                     console.warn('No YT Music cover found for', playing, result.error || result.candidates || '');
@@ -6142,6 +6409,61 @@
             } catch (error) {
                 if (nowPlayingArt.trackKey === trackKey) console.warn('Could not look up the YT Music cover for', playing, error);
             }
+        }
+
+        function updateStageNowPlayingTitle(element, text) {
+            let titleTrack = element.querySelector('.stage-now-playing-title-track');
+            let titlePrimary = titleTrack?.querySelector('.stage-now-playing-title-primary');
+            let titleCopy = titleTrack?.querySelector('.stage-now-playing-title-copy');
+            if (!titleTrack || !titlePrimary || !titleCopy) {
+                titleTrack = document.createElement('span');
+                titleTrack.className = 'stage-now-playing-title-track';
+                titlePrimary = document.createElement('span');
+                titlePrimary.className = 'stage-now-playing-title-primary';
+                titleCopy = document.createElement('span');
+                titleCopy.className = 'stage-now-playing-title-copy';
+                titleCopy.setAttribute('aria-hidden', 'true');
+                titleTrack.append(titlePrimary, titleCopy);
+                element.replaceChildren(titleTrack);
+            }
+            if (titlePrimary.textContent !== text || titleCopy.textContent !== text) {
+                titlePrimary.textContent = text;
+                titleCopy.textContent = text;
+                element.classList.remove('is-overflowing');
+            }
+            if (text) element.setAttribute('aria-label', text);
+            else element.removeAttribute('aria-label');
+            requestAnimationFrame(() => {
+                if (!element.isConnected) return;
+                const availableWidth = `${element.clientWidth}px`;
+                if (element.style.getPropertyValue('--stage-title-available-width') !== availableWidth) {
+                    element.style.setProperty('--stage-title-available-width', availableWidth);
+                }
+                const overflow = titlePrimary.scrollWidth - element.clientWidth;
+                if (overflow > 1) {
+                    element.classList.add('is-overflowing');
+                    const cycleDistance = titleCopy.getBoundingClientRect().left - titlePrimary.getBoundingClientRect().left;
+                    const distance = `${-cycleDistance}px`;
+                    const duration = `${Math.max(6, cycleDistance / 35 / 0.85)}s`;
+                    if (element.style.getPropertyValue('--stage-title-scroll-distance') !== distance) {
+                        element.style.setProperty('--stage-title-scroll-distance', distance);
+                    }
+                    if (element.style.getPropertyValue('--stage-title-scroll-duration') !== duration) {
+                        element.style.setProperty('--stage-title-scroll-duration', duration);
+                    }
+                } else {
+                    element.classList.remove('is-overflowing');
+                    element.style.removeProperty('--stage-title-scroll-distance');
+                    element.style.removeProperty('--stage-title-scroll-duration');
+                }
+            });
+        }
+
+        if (isStageNowPlaying) {
+            window.addEventListener('resize', () => {
+                const title = document.querySelector('#stage-now-playing-card .board-np-title');
+                if (title) updateStageNowPlayingTitle(title, title.querySelector('.stage-now-playing-title-primary')?.textContent || '');
+            });
         }
 
         function updateNowPlaying(data, error = '') {
@@ -6152,17 +6474,25 @@
             const playing = active && data.status === 'playing';
             if (isYouTubeMusicSource(data) || shelfHandoffActive(data) || bgMusic.player) resolveNowPlayingArt(data);
             evaluateBackgroundMusic(data);
+            applyStageNowPlayingArtwork(data);
+            publishStageNowPlayingArtwork(data);
 
-            activeBoardCards().filter(card => card.typeId === 'now-playing').forEach(card => {
+            nowPlayingCards().forEach(card => {
                 const element = document.querySelector(`[data-card-id="${card.id}"]`);
                 const panel = element?.querySelector('.board-now-playing');
                 if (!panel) return;
 
                 panel.dataset.state = error ? 'error' : active ? (playing ? 'playing' : 'paused') : 'idle';
                 panel.querySelector('.board-np-source').textContent = active ? data.app : '';
-                panel.querySelector('.board-np-title').textContent = active
+                const titleElement = panel.querySelector('.board-np-title');
+                const titleText = active
                     ? (data.title || 'Unknown title')
                     : error ? 'Media unavailable' : '';
+                if (isStageNowPlaying && card.id === 'stage-now-playing') {
+                    updateStageNowPlayingTitle(titleElement, titleText);
+                } else {
+                    titleElement.textContent = titleText;
+                }
                 panel.querySelector('.board-np-artist').textContent = active
                     ? (preferredNowPlayingArtist(data) || data.artist || '')
                     : '';
@@ -6188,7 +6518,7 @@
         function tickNowPlaying() {
             const data = nowPlayingData;
             const duration = data?.active && Number.isFinite(data.duration) ? data.duration : null;
-            activeBoardCards().filter(card => card.typeId === 'now-playing').forEach(card => {
+            nowPlayingCards().forEach(card => {
                 const panel = document.querySelector(`[data-card-id="${card.id}"] .board-now-playing`);
                 if (!panel) return;
                 const scrubbing = nowPlayingScrub?.cardId === card.id;
@@ -6212,7 +6542,7 @@
         }
 
         async function fetchNowPlaying() {
-            if (isNowPlayingLoading || (!bgMusic?.player && !activeBoardCards().some(card => card.typeId === 'now-playing'))) return;
+            if (isNowPlayingLoading || (!bgMusic?.player && !nowPlayingCards().length)) return;
             isNowPlayingLoading = true;
             try {
                 const response = await fetch(new URL('/media-session', getNowPlayingEndpoint()));
@@ -9090,6 +9420,7 @@
             bgUrl: '',
             bgMuted: false,
             bgVolume: 100,
+            stageDisplayStyle: 'youtube',
             announcementsEnabled: false,
             announcementTimes: ['12:00', '13:00', '14:54'],
             announcementSpeaker: 1,
@@ -9113,6 +9444,9 @@
                     ...savedSettings,
                     bgMuted: typeof savedSettings.bgMuted === 'boolean' ? savedSettings.bgMuted : DEFAULT_SETTINGS.bgMuted,
                     bgVolume: Number.isFinite(volume) ? Math.min(100, Math.max(0, volume)) : DEFAULT_SETTINGS.bgVolume,
+                    stageDisplayStyle: ['youtube', 'now-playing'].includes(savedSettings.stageDisplayStyle)
+                        ? savedSettings.stageDisplayStyle
+                        : DEFAULT_SETTINGS.stageDisplayStyle,
                     announcementsEnabled: typeof savedSettings.announcementsEnabled === 'boolean'
                         ? savedSettings.announcementsEnabled
                         : DEFAULT_SETTINGS.announcementsEnabled,
@@ -9166,6 +9500,7 @@
 
         function populateSettingsForm() {
             document.getElementById('setting-layout-mode').value = settings.layoutMode;
+            document.getElementById('setting-stage-display').value = settings.stageDisplayStyle;
             document.getElementById('layout-mode-description').textContent = `${LAYOUT_DESCRIPTIONS[settings.layoutMode]} Applies when you press Save.`;
             document.getElementById('setting-tz').value = settings.timezone;
             document.getElementById('setting-city').value = settings.city;
@@ -9661,6 +9996,9 @@
                 bgUrl: document.getElementById('setting-bg').value.trim(),
                 bgMuted: document.getElementById('setting-bg-muted').checked,
                 bgVolume: Number(backgroundVolumeInput.value),
+                stageDisplayStyle: ['youtube', 'now-playing'].includes(document.getElementById('setting-stage-display').value)
+                    ? document.getElementById('setting-stage-display').value
+                    : DEFAULT_SETTINGS.stageDisplayStyle,
                 announcementsEnabled: document.getElementById('setting-announcements-enabled').checked,
                 announcementTimes,
                 announcementSpeaker: Number(document.getElementById('setting-announcement-speaker').value),

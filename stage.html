@@ -6,7 +6,7 @@
     <title>WeatherBoard Stage</title>
     <style>
         * { box-sizing: border-box; }
-        html, body, #idle-dashboard, #video-layer, #stage-player {
+        html, body, #idle-dashboard, #widget-dashboard, #video-layer, #stage-player {
             width: 100%;
             height: 100%;
             margin: 0;
@@ -18,6 +18,12 @@
             border: 0;
             pointer-events: none;
         }
+        #widget-dashboard {
+            position: fixed;
+            inset: 0;
+            display: none;
+            border: 0;
+        }
         #video-layer {
             position: fixed;
             inset: 0;
@@ -26,26 +32,43 @@
         }
         #stage-player { position: absolute; inset: 0; }
         #stage-player iframe { width: 100%; height: 100%; border: 0; }
-        body.is-playing #idle-dashboard { visibility: hidden; }
+        body.is-playing #idle-dashboard,
+        body.is-widget-playing #idle-dashboard { visibility: hidden; }
         body.is-playing #video-layer { display: block; }
+        body.is-widget-playing #widget-dashboard { display: block; }
     </style>
 </head>
 <body>
     <iframe id="idle-dashboard" src="/?stage-preview=1" title="WeatherBoard dashboard"></iframe>
+    <iframe id="widget-dashboard" title="Now playing"></iframe>
     <div id="video-layer" aria-hidden="true">
         <div id="stage-player"></div>
     </div>
     <script>
         const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-stage');
         const videoIdPattern = /^[\w-]{11}$/;
+        function readDisplayMode() {
+            try {
+                const settings = JSON.parse(localStorage.getItem('dashboardSettings') || '{}');
+                return settings.stageDisplayStyle === 'now-playing' ? 'now-playing' : 'youtube';
+            } catch (error) {
+                console.warn('Could not read the Stage display setting; using the YouTube music video.', error);
+                return 'youtube';
+            }
+        }
+        let displayMode = readDisplayMode();
         let desiredPlayback = null;
         let player = null;
         let playerReady = false;
         let playerVideoId = '';
         let audioBlocked = false;
         let apiPromise = null;
+        let reportedAudioAvailability = null;
+        const widgetDashboard = document.getElementById('widget-dashboard');
 
         function reportAudioAvailability(available) {
+            if (reportedAudioAvailability === available) return;
+            reportedAudioAvailability = available;
             channel?.postMessage({ type: 'stage-audio', available });
         }
 
@@ -62,9 +85,14 @@
             return apiPromise;
         }
 
-        function setStageVisible(visible) {
-            document.body.classList.toggle('is-playing', visible);
-            document.getElementById('video-layer').setAttribute('aria-hidden', String(!visible));
+        function setStageVisible(mode) {
+            if (mode === 'now-playing' && !widgetDashboard.hasAttribute('src')) {
+                widgetDashboard.src = '/?stage-preview=1&stage-now-playing=1';
+            }
+            document.body.classList.toggle('is-playing', mode === 'youtube');
+            document.body.classList.toggle('is-widget-playing', mode === 'now-playing');
+            document.getElementById('video-layer').setAttribute('aria-hidden', String(mode !== 'youtube'));
+            widgetDashboard.setAttribute('aria-hidden', String(mode !== 'now-playing'));
         }
 
         function playbackPosition() {
@@ -78,12 +106,19 @@
         function applyPlayback() {
             const desired = desiredPlayback;
             if (!desired || desired.status !== 'playing' || !videoIdPattern.test(desired.videoId || '')) {
-                setStageVisible(false);
+                setStageVisible('idle');
                 if (playerReady && player?.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo();
                 return;
             }
 
-            setStageVisible(true);
+            if (displayMode === 'now-playing') {
+                setStageVisible('now-playing');
+                reportAudioAvailability(false);
+                if (playerReady && player?.getPlayerState() === window.YT.PlayerState.PLAYING) player.pauseVideo();
+                return;
+            }
+
+            setStageVisible('youtube');
             if (!playerReady) return;
             if (playerVideoId !== desired.videoId) {
                 playerVideoId = desired.videoId;
@@ -129,7 +164,7 @@
                             applyPlayback();
                         },
                         onStateChange: event => {
-                            if (event.data === YT.PlayerState.PLAYING) {
+                            if (event.data === YT.PlayerState.PLAYING && displayMode === 'youtube') {
                                 reportAudioAvailability(!audioBlocked);
                             }
                         },
@@ -137,18 +172,18 @@
                             audioBlocked = true;
                             player.mute();
                             reportAudioAvailability(false);
-                            if (desiredPlayback?.status === 'playing') player.playVideo();
+                            if (displayMode === 'youtube' && desiredPlayback?.status === 'playing') player.playVideo();
                         },
                         onError: event => {
                             console.warn('The stage could not embed this YouTube video:', event.data);
-                            setStageVisible(false);
+                            setStageVisible('idle');
                             reportAudioAvailability(false);
                         }
                     }
                 });
             }).catch(error => {
                 console.error(error);
-                setStageVisible(false);
+                setStageVisible('idle');
                 reportAudioAvailability(false);
             });
         }
@@ -158,7 +193,7 @@
                 const message = event.data;
                 if (message?.type !== 'playback') return;
                 desiredPlayback = message;
-                if (message.status === 'playing' && videoIdPattern.test(message.videoId || '')) ensurePlayer();
+                if (displayMode === 'youtube' && message.status === 'playing' && videoIdPattern.test(message.videoId || '')) ensurePlayer();
                 applyPlayback();
             });
             channel.postMessage({ type: 'stage-ready' });
@@ -168,6 +203,13 @@
         } else {
             console.error('Stage sync is unavailable because BroadcastChannel is not supported.');
         }
+
+        window.addEventListener('storage', event => {
+            if (event.key !== 'dashboardSettings' && event.key !== null) return;
+            displayMode = readDisplayMode();
+            if (displayMode === 'youtube' && desiredPlayback?.status === 'playing') ensurePlayer();
+            applyPlayback();
+        });
 
         setInterval(applyPlayback, 1000);
         window.addEventListener('resize', () => {
