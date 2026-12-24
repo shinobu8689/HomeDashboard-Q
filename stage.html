@@ -34,6 +34,7 @@
         #stage-player iframe { width: 100%; height: 100%; border: 0; }
         body.is-playing #idle-dashboard,
         body.is-widget-playing #idle-dashboard { visibility: hidden; }
+        body.stage-only #idle-dashboard { visibility: hidden; }
         body.is-playing #video-layer { display: block; }
         body.is-widget-playing #widget-dashboard { display: block; }
     </style>
@@ -45,6 +46,7 @@
         <div id="stage-player"></div>
     </div>
     <script>
+        document.body.classList.toggle('stage-only', new URLSearchParams(window.location.search).get('stage-only') === '1');
         const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-stage');
         const videoIdPattern = /^[\w-]{11}$/;
         function readDisplayMode() {

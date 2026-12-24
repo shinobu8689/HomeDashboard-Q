@@ -427,6 +427,101 @@
             display: none !important;
         }
 
+        body.layout-half #app-container {
+            position: fixed;
+            inset: 0 auto 0 0;
+            width: 50%;
+            height: 100%;
+            transform: none;
+            overflow: hidden;
+            z-index: 2;
+        }
+
+        body.layout-half #clock-container.collapsed {
+            right: calc(50vw + 4.55vw + 22px);
+        }
+
+        body.layout-half #mini-placeholder,
+        body.layout-half #speech-indicator,
+        body.layout-half #music-indicator {
+            left: 25%;
+        }
+
+        body.layout-half #ha-tab {
+            display: none !important;
+        }
+
+        body.layout-half #nav-rail {
+            right: calc(50% + 20px);
+        }
+
+        body.layout-half #page-2 {
+            box-sizing: border-box;
+            padding: calc(var(--vh) * 4.55 + 58px) calc(4.55vw + 22px);
+        }
+
+        #half-stage-frame {
+            display: none;
+            position: fixed;
+            inset: 0 0 0 50%;
+            z-index: 3;
+            width: 50%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        body.layout-half #half-stage-frame {
+            display: block;
+        }
+
+        body.layout-half #board-grid[data-layout="half"] {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
+            width: min(calc(40.9vw - 44px), calc(var(--vh) * 90.9 - 116px));
+            height: min(calc(40.9vw - 44px), calc(var(--vh) * 90.9 - 116px));
+            aspect-ratio: 1 / 1;
+            gap: clamp(4px, 1vw, 14px);
+        }
+
+        @media (orientation: portrait) {
+            body.layout-half #app-container {
+                inset: 0 0 auto;
+                width: 100%;
+                height: 50%;
+            }
+
+            body.layout-half #clock-container.collapsed {
+                right: calc(4.55vw + 22px);
+            }
+
+            body.layout-half #mini-placeholder,
+            body.layout-half #speech-indicator,
+            body.layout-half #music-indicator {
+                left: 50%;
+            }
+
+            body.layout-half #nav-rail {
+                top: calc(25% - 20px);
+                right: 20px;
+            }
+
+            body.layout-half #page-2 {
+                padding-bottom: calc(var(--vh) * 4.55 + 22px);
+            }
+
+            body.layout-half #board-grid[data-layout="half"] {
+                width: min(calc(90.9vw - 44px), calc(var(--vh) * 40.9 - 80px));
+                height: min(calc(90.9vw - 44px), calc(var(--vh) * 40.9 - 80px));
+            }
+
+            #half-stage-frame {
+                inset: 50% 0 0;
+                width: 100%;
+                height: 50%;
+            }
+        }
+
         body.stage-now-playing #viewport,
         body.stage-now-playing #clock-container {
             display: none !important;
@@ -475,7 +570,6 @@
             padding: 0;
         }
 
-        body.stage-now-playing #stage-now-playing-card .board-np-source,
         body.stage-now-playing #stage-now-playing-card .board-np-controls {
             display: none;
         }
@@ -495,70 +589,66 @@
             margin: 0;
         }
 
-        body.stage-now-playing #stage-now-playing-card .board-np-source {
-            font-size: clamp(1rem, 1.8vw, 2rem);
-        }
-
         body.stage-now-playing #stage-now-playing-card .board-np-title {
             font-size: clamp(2rem, 4.5vw, 5.5rem);
             white-space: nowrap;
         }
 
-        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-track {
+        .board-np-title .now-playing-title-track {
             display: inline-flex;
             width: max-content;
             white-space: nowrap;
             vertical-align: top;
         }
 
-        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-primary,
-        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-copy {
+        .board-np-title .now-playing-title-primary,
+        .board-np-title .now-playing-title-copy {
             flex: none;
             white-space: nowrap;
         }
 
-        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-primary {
-            max-width: var(--stage-title-available-width);
+        .board-np-title .now-playing-title-primary {
+            max-width: var(--now-playing-title-available-width);
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        body.stage-now-playing #stage-now-playing-card .stage-now-playing-title-copy {
+        .board-np-title .now-playing-title-copy {
             margin-left: 1em;
             visibility: hidden;
         }
 
-        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-track {
-            animation: stage-now-playing-title-scroll var(--stage-title-scroll-duration) linear infinite;
+        .board-np-title.is-overflowing .now-playing-title-track {
+            animation: now-playing-title-scroll var(--now-playing-title-scroll-duration) linear infinite;
         }
 
-        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-primary {
+        .board-np-title.is-overflowing .now-playing-title-primary {
             max-width: none;
             overflow: visible;
             text-overflow: clip;
         }
 
-        body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-copy {
+        .board-np-title.is-overflowing .now-playing-title-copy {
             visibility: visible;
         }
 
-        @keyframes stage-now-playing-title-scroll {
+        @keyframes now-playing-title-scroll {
             0%, 15% { transform: translateX(0); }
-            100% { transform: translateX(var(--stage-title-scroll-distance)); }
+            85%, 100% { transform: translateX(var(--now-playing-title-scroll-distance)); }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-track {
+            .board-np-title.is-overflowing .now-playing-title-track {
                 animation: none;
             }
 
-            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-primary {
-                max-width: var(--stage-title-available-width);
+            .board-np-title.is-overflowing .now-playing-title-primary {
+                max-width: var(--now-playing-title-available-width);
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
 
-            body.stage-now-playing #stage-now-playing-card .board-np-title.is-overflowing .stage-now-playing-title-copy {
+            .board-np-title.is-overflowing .now-playing-title-copy {
                 visibility: hidden;
             }
         }
@@ -1183,17 +1273,6 @@
             gap: 0.1rem;
         }
 
-        .board-np-source {
-            margin: 0;
-            overflow: hidden;
-            color: var(--accent);
-            font-size: clamp(0.55rem, 0.7vw, 0.68rem);
-            letter-spacing: 0.08em;
-            text-overflow: ellipsis;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-
         .board-np-title {
             margin: 0;
             overflow: hidden;
@@ -1380,7 +1459,6 @@
         }
 
         .size-1x1 .board-now-playing.has-art { color: #fff; }
-        .size-1x1 .board-np-source,
         .size-1x1 .board-np-times { display: none; }
 
         .size-1x1 .board-np-info {
@@ -4592,12 +4670,13 @@
                             <div class="settings-panel h-[260px] overflow-y-auto pr-2" data-panel="general">
                                 <div class="settings-group">
                                     <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Layout</p>
-                                    <label class="settings-label" for="setting-layout-mode">Panel page layout</label>
+                                    <label class="settings-label" for="setting-layout-mode">Dashboard mode</label>
                                     <select id="setting-layout-mode" class="settings-input">
                                         <option value="horizontal">1. Horizontal 6x3 layout</option>
                                         <option value="panels">2. Single panel page layout</option>
                                         <option value="vertical">3. Vertical 3x6 layout</option>
                                         <option value="split">4. Vertical 3x3 grid + single panel page layout</option>
+                                        <option value="half">5. Half &amp; Half (dashboard + stage)</option>
                                     </select>
                                     <p class="text-xs text-[var(--text-muted)] mt-2" id="layout-mode-description"></p>
                                 </div>
@@ -4738,6 +4817,8 @@
         </div>
     </div>
 
+    <iframe id="half-stage-frame" title="WeatherBoard Stage"></iframe>
+
     <nav id="nav-rail">
         <div class="nav-item" data-page="0">
             <span class="nav-label">Minimise</span>
@@ -4775,12 +4856,14 @@
         //   panels      one square panel per page
         //   vertical    Glance board, 3 columns x 6 rows
         //   split       a fixed 3x3 grid on the top half of every page, one square panel per page on the bottom half
-        const LAYOUT_MODES = ['horizontal', 'panels', 'vertical', 'split'];
+        //   half        a 3x3 board beside the Stage, oriented by the display
+        const LAYOUT_MODES = ['horizontal', 'panels', 'vertical', 'split', 'half'];
         const LAYOUT_DESCRIPTIONS = {
             horizontal: 'The Glance board as a 6 by 3 grid of cards, on one page.',
             panels: 'Replaces the Glance board with one square panel per page, followed by an add page. The clock bar and big clock pages stay as they are.',
             vertical: 'The Glance board as a 3 by 6 grid of cards, for a screen turned upright. It keeps its own cards, separate from the 6 by 3 board.',
-            split: 'Every panel page has the same fixed 3 by 3 grid of cards on its top half, with the square panel on the bottom half. The 3 by 3 grid keeps its own cards; the panels are the same ones as in the single panel page layout.'
+            split: 'Every panel page has the same fixed 3 by 3 grid of cards on its top half, with the square panel on the bottom half. The 3 by 3 grid keeps its own cards; the panels are the same ones as in the single panel page layout.',
+            half: 'Shows its own 3 by 3 dashboard beside the Stage in equal halves, retaining the clock bar and edge margins. Its cards are saved separately from the other dashboard modes. Landscape displays the dashboard on the left; portrait displays it on top.'
         };
         function layoutModeFromSettings(saved) {
             if (saved && LAYOUT_MODES.includes(saved.layoutMode)) return saved.layoutMode;
@@ -4793,8 +4876,19 @@
         } catch (error) {
             layoutMode = 'horizontal';
         }
+        if (layoutMode === 'half') currentPage = 2;
         // True when the page list holds one page per panel (single panel page layout and the split layout).
         let pagesMode = layoutMode === 'panels' || layoutMode === 'split';
+        const halfStageFrame = document.getElementById('half-stage-frame');
+        function syncHalfStageFrame() {
+            document.body.classList.toggle('layout-half', layoutMode === 'half');
+            if (layoutMode === 'half') {
+                if (!halfStageFrame.hasAttribute('src')) halfStageFrame.src = '/stage?stage-only=1';
+            } else if (halfStageFrame.hasAttribute('src')) {
+                halfStageFrame.removeAttribute('src');
+            }
+        }
+        syncHalfStageFrame();
         const viewport = document.getElementById('viewport');
         const clockContainer = document.getElementById('clock-container');
         const heroClock = document.getElementById('hero-clock');
@@ -5099,7 +5193,8 @@
         const BOARD_LAYOUTS = {
             horizontal: { columns: 6, rows: 3, storageKey: 'dashboardBoard', label: '6 by 3 info card grid' },
             vertical: { columns: 3, rows: 6, storageKey: 'dashboardBoardVertical', label: '3 by 6 info card grid' },
-            split: { columns: 3, rows: 3, storageKey: 'dashboardBoardTop', label: '3 by 3 info card grid' }
+            split: { columns: 3, rows: 3, storageKey: 'dashboardBoardTop', label: '3 by 3 info card grid' },
+            half: { columns: 3, rows: 3, storageKey: 'dashboardBoardHalf', label: '3 by 3 info card grid' }
         };
         let BOARD_COLUMNS = 6;
         let BOARD_ROWS = 3;
@@ -6008,14 +6103,12 @@
 
             const info = document.createElement('div');
             info.className = 'board-np-info';
-            const source = document.createElement('p');
-            source.className = 'board-np-source';
             const title = document.createElement('p');
             title.className = 'board-np-title';
             title.textContent = '';
             const artist = document.createElement('p');
             artist.className = 'board-np-artist';
-            info.append(source, title, artist);
+            info.append(title, artist);
 
             const track = document.createElement('div');
             track.className = 'board-np-track';
@@ -6411,17 +6504,17 @@
             }
         }
 
-        function updateStageNowPlayingTitle(element, text) {
-            let titleTrack = element.querySelector('.stage-now-playing-title-track');
-            let titlePrimary = titleTrack?.querySelector('.stage-now-playing-title-primary');
-            let titleCopy = titleTrack?.querySelector('.stage-now-playing-title-copy');
+        function updateNowPlayingTitle(element, text) {
+            let titleTrack = element.querySelector('.now-playing-title-track');
+            let titlePrimary = titleTrack?.querySelector('.now-playing-title-primary');
+            let titleCopy = titleTrack?.querySelector('.now-playing-title-copy');
             if (!titleTrack || !titlePrimary || !titleCopy) {
                 titleTrack = document.createElement('span');
-                titleTrack.className = 'stage-now-playing-title-track';
+                titleTrack.className = 'now-playing-title-track';
                 titlePrimary = document.createElement('span');
-                titlePrimary.className = 'stage-now-playing-title-primary';
+                titlePrimary.className = 'now-playing-title-primary';
                 titleCopy = document.createElement('span');
-                titleCopy.className = 'stage-now-playing-title-copy';
+                titleCopy.className = 'now-playing-title-copy';
                 titleCopy.setAttribute('aria-hidden', 'true');
                 titleTrack.append(titlePrimary, titleCopy);
                 element.replaceChildren(titleTrack);
@@ -6435,36 +6528,44 @@
             else element.removeAttribute('aria-label');
             requestAnimationFrame(() => {
                 if (!element.isConnected) return;
-                const availableWidth = `${element.clientWidth}px`;
-                if (element.style.getPropertyValue('--stage-title-available-width') !== availableWidth) {
-                    element.style.setProperty('--stage-title-available-width', availableWidth);
+                const styles = getComputedStyle(element);
+                const horizontalPadding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+                const horizontalBorders = parseFloat(styles.borderLeftWidth) + parseFloat(styles.borderRightWidth);
+                const availableWidth = Math.max(
+                    0,
+                    element.getBoundingClientRect().width - horizontalPadding - horizontalBorders
+                );
+                const availableWidthValue = `${availableWidth}px`;
+                if (element.style.getPropertyValue('--now-playing-title-available-width') !== availableWidthValue) {
+                    element.style.setProperty('--now-playing-title-available-width', availableWidthValue);
                 }
-                const overflow = titlePrimary.scrollWidth - element.clientWidth;
+                const overflow = titlePrimary.scrollWidth - availableWidth;
                 if (overflow > 1) {
-                    element.classList.add('is-overflowing');
-                    const cycleDistance = titleCopy.getBoundingClientRect().left - titlePrimary.getBoundingClientRect().left;
+                    const titleWidth = titlePrimary.scrollWidth;
+                    const copyGap = parseFloat(getComputedStyle(titleCopy).marginLeft) || 0;
+                    const cycleDistance = titleWidth + copyGap;
                     const distance = `${-cycleDistance}px`;
-                    const duration = `${Math.max(6, cycleDistance / 35 / 0.85)}s`;
-                    if (element.style.getPropertyValue('--stage-title-scroll-distance') !== distance) {
-                        element.style.setProperty('--stage-title-scroll-distance', distance);
+                    const duration = `${Math.max(6, cycleDistance / 35 / 0.7)}s`;
+                    if (element.style.getPropertyValue('--now-playing-title-scroll-distance') !== distance) {
+                        element.style.setProperty('--now-playing-title-scroll-distance', distance);
                     }
-                    if (element.style.getPropertyValue('--stage-title-scroll-duration') !== duration) {
-                        element.style.setProperty('--stage-title-scroll-duration', duration);
+                    if (element.style.getPropertyValue('--now-playing-title-scroll-duration') !== duration) {
+                        element.style.setProperty('--now-playing-title-scroll-duration', duration);
                     }
+                    element.classList.add('is-overflowing');
                 } else {
                     element.classList.remove('is-overflowing');
-                    element.style.removeProperty('--stage-title-scroll-distance');
-                    element.style.removeProperty('--stage-title-scroll-duration');
+                    element.style.removeProperty('--now-playing-title-scroll-distance');
+                    element.style.removeProperty('--now-playing-title-scroll-duration');
                 }
             });
         }
 
-        if (isStageNowPlaying) {
-            window.addEventListener('resize', () => {
-                const title = document.querySelector('#stage-now-playing-card .board-np-title');
-                if (title) updateStageNowPlayingTitle(title, title.querySelector('.stage-now-playing-title-primary')?.textContent || '');
+        window.addEventListener('resize', () => {
+            document.querySelectorAll('.board-now-playing .board-np-title').forEach(title => {
+                updateNowPlayingTitle(title, title.querySelector('.now-playing-title-primary')?.textContent || '');
             });
-        }
+        });
 
         function updateNowPlaying(data, error = '') {
             nowPlayingData = data;
@@ -6483,16 +6584,11 @@
                 if (!panel) return;
 
                 panel.dataset.state = error ? 'error' : active ? (playing ? 'playing' : 'paused') : 'idle';
-                panel.querySelector('.board-np-source').textContent = active ? data.app : '';
                 const titleElement = panel.querySelector('.board-np-title');
                 const titleText = active
                     ? (data.title || 'Unknown title')
                     : error ? 'Media unavailable' : '';
-                if (isStageNowPlaying && card.id === 'stage-now-playing') {
-                    updateStageNowPlayingTitle(titleElement, titleText);
-                } else {
-                    titleElement.textContent = titleText;
-                }
+                updateNowPlayingTitle(titleElement, titleText);
                 panel.querySelector('.board-np-artist').textContent = active
                     ? (preferredNowPlayingArtist(data) || data.artist || '')
                     : '';
@@ -8208,7 +8304,17 @@
         function restoreBoardLayout() {
             let stored;
             try {
-                const serialized = localStorage.getItem(BOARD_STORAGE_KEY);
+                let serialized = localStorage.getItem(BOARD_STORAGE_KEY);
+                if (!serialized && layoutMode === 'half') {
+                    const previousThreeByThree = localStorage.getItem(BOARD_LAYOUTS.split.storageKey);
+                    if (previousThreeByThree) {
+                        const previousLayout = JSON.parse(previousThreeByThree);
+                        if (previousLayout?.version === 1 && Array.isArray(previousLayout.cards)) {
+                            localStorage.setItem(BOARD_STORAGE_KEY, previousThreeByThree);
+                            serialized = previousThreeByThree;
+                        }
+                    }
+                }
                 if (!serialized) return;
                 stored = JSON.parse(serialized);
             } catch (error) {
@@ -9248,6 +9354,7 @@
             panelAddMenuOpen = false;
             layoutMode = mode;
             pagesMode = mode === 'panels' || mode === 'split';
+            syncHalfStageFrame();
             // Load the board that belongs to the new layout (6x3, 3x6 or the 3x3 grid), each with its own cards.
             boardCards.length = 0;
             applyBoardGeometry();
@@ -9814,6 +9921,7 @@
                     BOARD_LAYOUTS.horizontal.storageKey,
                     BOARD_LAYOUTS.vertical.storageKey,
                     BOARD_LAYOUTS.split.storageKey,
+                    BOARD_LAYOUTS.half.storageKey,
                     PANELS_STORAGE_KEY
                 ];
                 const dashboardSetup = {};
@@ -9865,6 +9973,7 @@
             BOARD_LAYOUTS.horizontal.storageKey,
             BOARD_LAYOUTS.vertical.storageKey,
             BOARD_LAYOUTS.split.storageKey,
+            BOARD_LAYOUTS.half.storageKey,
             PANELS_STORAGE_KEY
         ];
         const setupImportButton = document.getElementById('settings-import-btn');
@@ -10013,6 +10122,7 @@
             localStorage.setItem('dashboardSettings', JSON.stringify(settings));
             if (settings.layoutMode !== layoutMode) {
                 setLayoutMode(settings.layoutMode);
+                if (settings.layoutMode === 'half') goToPage(2);
             }
             applySettings();
             syncHomeAssistantFrame();
