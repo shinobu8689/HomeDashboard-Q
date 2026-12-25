@@ -11360,18 +11360,29 @@
 
     <!-- Stage "exhibition wall" theme. Delete from here to the closing script tag to restore the old look. -->
     <style>
+        @property --bg { syntax: "<color>"; inherits: true; initial-value: #dde2e7; }
+        @property --ink { syntax: "<color>"; inherits: true; initial-value: #101114; }
+        @property --accent { syntax: "<color>"; inherits: true; initial-value: #1f55ff; }
         body.stage-now-playing #stage-now-playing-card {
             --ink: #101114; --accent: #1f55ff; --bg: #dde2e7;
             color: var(--ink);
             font-family: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
-            background: radial-gradient(circle, transparent 1.45vh, color-mix(in srgb, var(--accent) 30%, transparent) 1.55vh, transparent 1.7vh) 0 0 / 3.4vh 3.4vh, var(--bg);
+            background: var(--bg);
+            transition: --bg 1.2s, --ink 1.2s, --accent 1.2s;
             overflow: hidden;
         }
-        /* fade the circles out on the left */
-        body.stage-now-playing #stage-now-playing-card::before {
-            content: ""; position: absolute; inset: 0;
-            background: linear-gradient(90deg, var(--bg) 35%, transparent 80%);
+        .stage-pattern {
+            position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s; pointer-events: none;
+            --line: color-mix(in srgb, var(--accent) 28%, transparent);
+            -webkit-mask-image: linear-gradient(90deg, transparent 35%, #000 80%);
+            mask-image: linear-gradient(90deg, transparent 35%, #000 80%);
         }
+        .stage-pattern.show { opacity: 1; }
+        .stage-pattern[data-kind$="circle"] { background: radial-gradient(circle, transparent calc(var(--cell) * .43), var(--line) calc(var(--cell) * .46), transparent calc(var(--cell) * .5)) 0 0 / var(--cell) var(--cell); }
+        .stage-pattern[data-kind$="grid"] { background: linear-gradient(var(--line) .15vh, transparent .15vh) 0 0 / var(--cell) var(--cell), linear-gradient(90deg, var(--line) .15vh, transparent .15vh) 0 0 / var(--cell) var(--cell); }
+        .stage-pattern[data-kind^="small"] { --cell: 3.4vh; }
+        .stage-pattern[data-kind^="big"] { --cell: 9vh; }
+        .stage-pattern[data-kind="small-grid"], .stage-pattern[data-kind="big-circle"] { --line: color-mix(in srgb, var(--accent) 14%, transparent); }
         body.stage-now-playing #stage-now-playing-card .board-now-playing { position: absolute; inset: 0; background: none; color: var(--ink); }
         body.stage-now-playing #stage-now-playing-card .board-now-playing::before,
         body.stage-now-playing #stage-now-playing-card .board-now-playing::after,
@@ -11392,7 +11403,7 @@
         }
         body.stage-now-playing #stage-now-playing-card .board-np-art {
             top: 17vh; left: 11vw; transform: none; width: min(40vw, 62vh); height: min(40vw, 62vh);
-            border: 1.2vh solid #fff; border-radius: 0; box-shadow: 0 1vh 4vh rgb(16 17 20 / .18);
+            border: 1.2vh solid color-mix(in srgb, var(--bg) 82%, var(--ink)); border-radius: 0; box-shadow: 0 1vh 4vh rgb(16 17 20 / .18);
         }
         body.stage-now-playing #stage-now-playing-card .board-np-art * { border-radius: 0; }
         body.stage-now-playing #stage-now-playing-card .board-np-track,
@@ -11405,7 +11416,7 @@
         body.stage-now-playing #stage-now-playing-card .board-np-info { display: none; }
         .stage-list { position: absolute; right: 5vw; top: 10vh; bottom: 10vh; width: 40vw; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; text-align: right; }
         .stage-list div { font-size: 4vh; line-height: 1.7; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .stage-list div.current { font-size: min(6.5vw, 11vh); font-weight: 700; line-height: 1.25; white-space: normal; flex: none; border-bottom: 1.6vh solid var(--accent); margin: 1.5vh 0; }
+        .stage-list div.current { font-size: min(6.5vw, 11vh); font-weight: 700; line-height: 1.25; white-space: nowrap; flex: none; border-bottom: 1.6vh solid var(--accent); margin: 1.5vh 0; }
         .stage-list div.note { font-size: 3vh; opacity: .75; margin-top: 2vh; white-space: normal; flex: none; }
         .stage-list div.note + .current { margin-top: 0; }
     </style>
@@ -11417,6 +11428,29 @@
         const side = make('stage-side'), list = make('stage-list');
         stageCard.prepend(giantTop, giantBottom);
         stageCard.append(side, list);
+        const patterns = [make('stage-pattern show'), make('stage-pattern')];
+        const kinds = ['small-circle', 'big-circle', 'small-grid', 'big-grid'];
+        let front = 0, patternSong = '';
+        patterns[0].dataset.kind = kinds[Math.floor(Math.random() * kinds.length)];
+        stageCard.prepend(...patterns);
+
+        // Pick a random pattern for a new song (it may stay the same) and cross-fade to it.
+        function changePattern() {
+            const kind = kinds[Math.floor(Math.random() * kinds.length)];
+            if (kind === patterns[front].dataset.kind) return;
+            front = 1 - front;
+            patterns[front].dataset.kind = kind;
+            patterns[front].classList.add('show');
+            patterns[1 - front].classList.remove('show');
+        }
+
+        // Shrink the current title until it fits on one line; only a very long one may wrap.
+        function fitTitle(row) {
+            let size = parseFloat(getComputedStyle(row).fontSize);
+            while (row.scrollWidth > row.clientWidth && size > 28) row.style.fontSize = `${size -= 2}px`;
+            if (row.scrollWidth > row.clientWidth) row.style.whiteSpace = 'normal';
+        }
+        window.addEventListener('resize', () => { drawn = ''; });
         let drawn = '', paletteUrl = '';
 
         // Split "Title（feat. X）" into the title and the bracketed notes.
@@ -11431,9 +11465,10 @@
 
         // Background = the cover's most common colour, accent = its most vivid one.
         function applyPalette(url) {
-            const image = new Image();
-            image.crossOrigin = 'anonymous';
-            image.onload = () => {
+            fetch(url, { mode: 'cors', cache: 'reload' })
+                .then(response => response.ok ? response.blob() : Promise.reject(new Error(`HTTP ${response.status}`)))
+                .then(createImageBitmap)
+                .then(image => {
                 if (url !== paletteUrl) return;
                 const context = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }).getContext('2d');
                 context.drawImage(image, 0, 0, 48, 48);
@@ -11460,9 +11495,13 @@
                 stageCard.style.setProperty('--bg', hsl(main, Math.min(main.s, 0.6), light ? 89 : 12));
                 stageCard.style.setProperty('--ink', light ? '#101114' : '#f4f4f6');
                 stageCard.style.setProperty('--accent', hsl(vivid, vivid.chroma < 0.15 ? 0 : Math.max(vivid.s, 0.7), light ? 45 : 58));
-            };
-            image.onerror = () => console.warn('Could not load the cover for colours (CORS?):', url);
-            image.src = url;
+                })
+                .catch(error => {
+                    console.warn('Could not read the cover colours:', url, error);
+                    if (url !== paletteUrl) return;
+                    // Fall back to the default colours rather than keeping the last album's.
+                    ['--bg', '--ink', '--accent'].forEach(name => stageCard.style.removeProperty(name));
+                });
         }
 
         // Two identical halves, so sliding by 50% loops without a jump.
@@ -11475,16 +11514,29 @@
             if (element === giantBottom) element.style.animationDelay = `-${unit.length * 17}s`;
         }
 
-        // Find the playing song on an Album Shelf album: exact title first, then a title containing it (MVs).
+        // Find the playing song on an Album Shelf album. A video title such as "Artist - Song / Singer" is also
+        // tried piece by piece, and bracketed tags ("2026 Remaster") are ignored on both sides.
         function findStageTrack(data) {
-            const wanted = normalizeSongText(data.title);
-            if (!wanted) return null;
+            const clean = text => normalizeSongText(splitTitle(text).name);
+            const whole = clean(data.title);
+            if (!whole) return null;
+            const pieces = String(data.title).split(/\s+[-–—]\s+|[\/／|｜「」『』【】]/).map(clean).filter(Boolean);
             const albums = activeBoardCards().filter(card => card.typeId === 'album-shelf').flatMap(card => card.albums || []);
-            const tests = [name => name === wanted, name => name.length >= 3 && wanted.includes(name)];
+            // The album whose cover is already on screen goes first.
+            albums.sort((a, b) => (b.cover === nowPlayingArt.url) - (a.cover === nowPlayingArt.url));
+            const tests = [
+                name => name === whole,
+                name => pieces.includes(name),
+                (name, album) => name.length >= 3 && whole.includes(name) &&
+                    (album.cover === nowPlayingArt.url || artistsOverlap(data.artist, album.artist))
+            ];
             for (const test of tests) {
                 for (const album of albums) {
-                    if (test === tests[1] && !artistsOverlap(data.artist, album.artist)) continue;
-                    const index = album.tracks.findIndex(track => test(normalizeSongText(track.name)));
+                    // A piece that is only the artist's name is not a song title.
+                    const index = album.tracks.findIndex(track => {
+                        const name = clean(track.name);
+                        return name && name !== clean(album.artist) && test(name, album);
+                    });
                     if (index >= 0) return { album, index };
                 }
             }
@@ -11504,6 +11556,10 @@
             const key = [current.name, current.note, artist, albumName, found?.index].join('|');
             if (key === drawn) return;
             drawn = key;
+            if (current.name && current.name !== patternSong) {
+                patternSong = current.name;
+                changePattern();
+            }
             fillGiant(giantTop, albumName || current.name);
             fillGiant(giantBottom, albumName || current.name);
             side.textContent = [artist, albumName].filter(Boolean).join('\u3000\u3000');
@@ -11516,10 +11572,11 @@
                 const row = make(className);
                 row.textContent = text;
                 list.append(row);
+                return row;
             };
             const addCurrent = () => {
                 if (current.note) addRow('note', current.note);
-                addRow('current', current.name);
+                fitTitle(addRow('current', current.name));
             };
             if (!album) {
                 if (current.name) addCurrent();
