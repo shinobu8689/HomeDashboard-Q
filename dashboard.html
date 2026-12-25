@@ -11474,6 +11474,10 @@
             .stage-side { left: 4vw; top: var(--art-top); height: calc(var(--art) + 8vh); }
             .stage-list { width: 35vw; }
         }
+        .stage-blinks { position: absolute; inset: 0; pointer-events: none; }
+        .stage-blinks div { position: absolute; background: var(--accent); opacity: 0; animation: stage-blink ease-in-out; }
+        .stage-blinks div.circle { border-radius: 50%; scale: .9; }
+        @keyframes stage-blink { 50% { opacity: .1; } }
     </style>
     <script>
     if (document.body.classList.contains('stage-now-playing')) {
@@ -11488,6 +11492,23 @@
         let front = 0, patternSong = '';
         patterns[0].dataset.kind = kinds[Math.floor(Math.random() * kinds.length)];
         stageCard.prepend(...patterns);
+
+        // Ambient blinking: single squares or circles of the current pattern glow and fade.
+        const blinks = make('stage-blinks');
+        patterns[1].after(blinks);
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+            const kind = patterns[front].dataset.kind;
+            const cell = (kind.startsWith('big') ? 9 : 3.4) * window.innerHeight / 100;
+            const columns = Math.floor(stageCard.clientWidth / cell), rows = Math.ceil(stageCard.clientHeight / cell);
+            const first = Math.floor(columns * .4); // stay off the faded left side
+            const blink = make(kind.endsWith('circle') ? 'circle' : '');
+            blink.style.left = `${(first + Math.floor(Math.random() * (columns - first))) * cell}px`;
+            blink.style.top = `${Math.floor(Math.random() * rows) * cell}px`;
+            blink.style.width = blink.style.height = `${cell}px`;
+            blink.style.animationDuration = `${3 + Math.random() * 3}s`;
+            blink.addEventListener('animationend', () => blink.remove());
+            blinks.append(blink);
+        }, 600);
 
         // Pick a random pattern for a new song (it may stay the same) and cross-fade to it.
         function changePattern() {
