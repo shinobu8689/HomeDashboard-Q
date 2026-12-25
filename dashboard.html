@@ -522,6 +522,48 @@
             }
         }
 
+        /* Half & Half balance: a larger grid, with the clock bar sitting on it and matching its width. */
+        body.layout-half {
+            --half-size: min(calc(50vw - 100px), calc(var(--vh) * 100 - 116px));
+            --half-edge: calc((var(--vh) * 100 - var(--half-size) - 76px) / 2);
+        }
+        @media (orientation: portrait) {
+            body.layout-half {
+                --half-size: min(calc(100vw - 100px), calc(var(--vh) * 50 - 116px));
+                --half-edge: calc((var(--vh) * 50 - var(--half-size) - 76px) / 2);
+            }
+        }
+        body.layout-half #clock-container.collapsed {
+            top: calc(var(--half-edge) + 28px);
+            left: calc((50vw - var(--half-size)) / 2);
+            right: calc(50vw + (50vw - var(--half-size)) / 2);
+        }
+        body.layout-half #mini-placeholder,
+        body.layout-half #speech-indicator,
+        body.layout-half #music-indicator { top: calc(var(--half-edge) + 40px) !important; }
+        /* The Q has a tail, so it needs to sit a little higher to look centred. */
+        body.layout-half #mini-placeholder { top: calc(var(--half-edge) + 35px) !important; }
+        body.layout-half #page-2 { padding: calc(var(--half-edge) + 76px) 0 var(--half-edge); }
+        body.layout-half #board-grid[data-layout="half"] { width: var(--half-size); height: var(--half-size); }
+        @media (orientation: portrait) {
+            body.layout-half #clock-container.collapsed {
+                left: calc((100vw - var(--half-size)) / 2);
+                right: calc((100vw - var(--half-size)) / 2);
+            }
+        }
+
+        /* Horizontal Half & Half: the same margin on all four sides of the dashboard (cards grow a little taller). */
+        @media (orientation: landscape) {
+            body.layout-half { --half-margin: 56px; --half-edge: calc(var(--half-margin) - 28px); }
+            body.layout-half #clock-container.collapsed { left: var(--half-margin); right: calc(50vw + var(--half-margin)); }
+            body.layout-half #page-2 { padding: calc(var(--half-margin) + 48px) 0 var(--half-margin); }
+            body.layout-half #board-grid[data-layout="half"] {
+                width: calc(50vw - var(--half-margin) * 2);
+                height: calc(var(--vh) * 100 - var(--half-margin) * 2 - 48px);
+                aspect-ratio: auto;
+            }
+        }
+
         body.stage-now-playing #viewport,
         body.stage-now-playing #clock-container {
             display: none !important;
@@ -4881,8 +4923,10 @@
         let pagesMode = layoutMode === 'panels' || layoutMode === 'split';
         const halfStageFrame = document.getElementById('half-stage-frame');
         function syncHalfStageFrame() {
-            document.body.classList.toggle('layout-half', layoutMode === 'half');
-            if (layoutMode === 'half') {
+            // The Stage loads this page inside itself, so those copies must not load another Stage (endless nesting).
+            const showHalfStage = layoutMode === 'half' && !isStagePreview;
+            document.body.classList.toggle('layout-half', showHalfStage);
+            if (showHalfStage) {
                 if (!halfStageFrame.hasAttribute('src')) halfStageFrame.src = '/stage?stage-only=1';
             } else if (halfStageFrame.hasAttribute('src')) {
                 halfStageFrame.removeAttribute('src');
@@ -11419,6 +11463,17 @@
         .stage-list div.current { font-size: min(6.5vw, 11vh); font-weight: 700; line-height: 1.25; white-space: nowrap; flex: none; border-bottom: 1.6vh solid var(--accent); margin: 1.5vh 0; }
         .stage-list div.note { font-size: 3vh; opacity: .75; margin-top: 2vh; white-space: normal; flex: none; }
         .stage-list div.note + .current { margin-top: 0; }
+        /* Tall frame (horizontal Half & Half): keep the cover, progress bar and times together, clear of the side text. */
+        @media (max-aspect-ratio: 1/1) {
+            body.stage-now-playing #stage-now-playing-card { --art: min(40vw, 62vh); --art-top: calc(46vh - var(--art) / 2); }
+            body.stage-now-playing #stage-now-playing-card .board-np-art { top: var(--art-top); left: 15vw; }
+            body.stage-now-playing #stage-now-playing-card .board-np-track,
+            body.stage-now-playing #stage-now-playing-card .board-np-times { left: 15vw; }
+            body.stage-now-playing #stage-now-playing-card .board-np-track { top: calc(var(--art-top) + var(--art) + 3vh); }
+            body.stage-now-playing #stage-now-playing-card .board-np-times { top: calc(var(--art-top) + var(--art) + 5.5vh); }
+            .stage-side { left: 4vw; top: var(--art-top); height: calc(var(--art) + 8vh); }
+            .stage-list { width: 35vw; }
+        }
     </style>
     <script>
     if (document.body.classList.contains('stage-now-playing')) {
