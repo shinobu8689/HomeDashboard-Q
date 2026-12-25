@@ -11464,12 +11464,18 @@
         }
 
         // Background = the cover's most common colour, accent = its most vivid one.
-        function applyPalette(url) {
-            fetch(url, { mode: 'cors', cache: 'reload' })
+        function applyPalette(key, urls) {
+            // Try each copy of the cover in turn: some image hosts refuse to share their pixels.
+            const load = ([url, ...rest]) => fetch(url, { mode: 'cors', cache: 'reload', referrerPolicy: 'no-referrer' })
                 .then(response => response.ok ? response.blob() : Promise.reject(new Error(`HTTP ${response.status}`)))
                 .then(createImageBitmap)
+                .catch(error => {
+                    console.warn('Could not read the cover colours:', url, error);
+                    return rest.length ? load(rest) : Promise.reject(error);
+                });
+            load(urls)
                 .then(image => {
-                if (url !== paletteUrl) return;
+                if (key !== paletteUrl) return;
                 const context = Object.assign(document.createElement('canvas'), { width: 48, height: 48 }).getContext('2d');
                 context.drawImage(image, 0, 0, 48, 48);
                 let pixels;
@@ -11496,11 +11502,9 @@
                 stageCard.style.setProperty('--ink', light ? '#101114' : '#f4f4f6');
                 stageCard.style.setProperty('--accent', hsl(vivid, vivid.chroma < 0.15 ? 0 : Math.max(vivid.s, 0.7), light ? 45 : 58));
                 })
-                .catch(error => {
-                    console.warn('Could not read the cover colours:', url, error);
-                    if (url !== paletteUrl) return;
+                .catch(() => {
                     // Fall back to the default colours rather than keeping the last album's.
-                    ['--bg', '--ink', '--accent'].forEach(name => stageCard.style.removeProperty(name));
+                    if (key === paletteUrl) ['--bg', '--ink', '--accent'].forEach(name => stageCard.style.removeProperty(name));
                 });
         }
 
@@ -11545,10 +11549,11 @@
 
         setInterval(() => {
             const cover = stageCard.querySelector('.board-np-cover img')?.getAttribute('src') || '';
-            if (cover && cover !== paletteUrl) { paletteUrl = cover; applyPalette(cover); }
-
             const data = nowPlayingData?.active ? nowPlayingData : null;
             const found = data && findStageTrack(data);
+            const urls = [...new Set([cover, found?.album.cover].filter(Boolean))];
+            const paletteKey = urls.join(' ');
+            if (paletteKey && paletteKey !== paletteUrl) { paletteUrl = paletteKey; applyPalette(paletteKey, urls); }
             const album = found && found.album.tracks.length > 1 ? found.album : null;
             const artist = data ? (preferredNowPlayingArtist(data) || data.artist || '') : '';
             const current = splitTitle(album ? album.tracks[found.index].name : data?.title);
