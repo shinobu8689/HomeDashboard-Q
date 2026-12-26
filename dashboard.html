@@ -439,7 +439,7 @@
                 calc((var(--dash-w) * 0.82 - var(--half-gap) * (var(--half-cols) - 1)) / var(--half-cols)),
                 calc((var(--dash-h) * 0.76 - var(--half-gap) * 2) / 3));
         }
-        body.layout-half.half-playing:not(.page-clock) { --dash-w: 50vw; }
+        body.layout-half.half-playing { --dash-w: 50vw; }
 
         body.layout-half #app-container {
             position: fixed;
@@ -476,7 +476,7 @@
 
         @media (orientation: portrait) {
             body.layout-half { --half-cols: 4; }
-            body.layout-half.half-playing:not(.page-clock) {
+            body.layout-half.half-playing {
                 --dash-w: 100vw;
                 --dash-h: calc(var(--vh) * 50);
             }
@@ -509,20 +509,60 @@
             transition: var(--transition);
         }
         body.stage-layout.half-playing.page-clock #half-stage-frame { visibility: visible; transform: none; }
-        /* Half & Half dashboard page: the Stage takes the other half, sliding in from the side. */
-        body.stage-layout.layout-half:not(.page-clock) #half-stage-frame { left: 100vw; transform: none; }
-        body.stage-layout.layout-half.half-playing:not(.page-clock) #half-stage-frame {
+        /* Half & Half. The dashboard stays half width while music plays, so these positions never move
+           between pages. Now Playing uses two Stage views (full and half) that crossfade. Video mode keeps
+           one player, so it can't play twice: it moves while invisible, then fades in. */
+        body.stage-layout.layout-half #half-stage-frame,
+        body.stage-layout.layout-half #half-stage-side {
+            display: block;
+            position: absolute;
+            z-index: 0;
+            left: 2.2727vw;
+            top: calc(var(--vh) * 4.545);
+            width: 90.91vw;
+            height: calc(var(--vh) * 90.91);
+            border: 0;
+            background: #000;
+            pointer-events: none;
+            transform: none;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0.5s;
+        }
+        #half-stage-side { display: none; }
+        body.stage-layout.layout-half #half-stage-side,
+        body.stage-layout.layout-half:not(.twin-stage):not(.page-clock) #half-stage-frame {
             left: 47.73vw;
             width: 45.45vw;
-            visibility: visible;
+        }
+        body.stage-layout.layout-half:not(.twin-stage) #half-stage-side { display: none; }
+        body.stage-layout.layout-half.half-playing #half-stage-frame,
+        body.stage-layout.layout-half.half-playing #half-stage-side { visibility: visible; }
+        body.stage-layout.layout-half.twin-stage:not(.page-clock) #half-stage-frame,
+        body.stage-layout.layout-half.twin-stage.page-clock #half-stage-side { opacity: 0; }
+        body.stage-layout.layout-half:not(.twin-stage).half-playing.page-clock #half-stage-frame { animation: stage-fade-full 1.2s ease; }
+        body.stage-layout.layout-half:not(.twin-stage).half-playing:not(.page-clock) #half-stage-frame { animation: stage-fade-half 1.2s ease; }
+        @keyframes stage-fade-full { 0%, 55% { opacity: 0; } }
+        @keyframes stage-fade-half { 0%, 55% { opacity: 0; } }
+        /* The weather and time still span the whole screen over the full Stage. */
+        body.layout-half.half-playing.page-clock #clock-container.collapsed {
+            left: calc(2.2727vw + 22px);
+            right: calc(22px - 43.18vw);
         }
         @media (orientation: portrait) {
-            body.stage-layout.layout-half:not(.page-clock) #half-stage-frame { left: 4.545%; top: calc(var(--vh) * 100); }
-            body.stage-layout.layout-half.half-playing:not(.page-clock) #half-stage-frame {
+            body.stage-layout.layout-half #half-stage-frame {
+                left: 4.545vw;
+                top: calc(var(--vh) * 2.2727);
+            }
+            body.stage-layout.layout-half #half-stage-side,
+            body.stage-layout.layout-half:not(.twin-stage):not(.page-clock) #half-stage-frame {
                 left: 4.545vw;
                 width: 90.91vw;
                 top: calc(var(--vh) * 47.73);
                 height: calc(var(--vh) * 45.45);
+            }
+            body.layout-half.half-playing.page-clock #clock-container.collapsed {
+                left: calc(4.545vw + 22px);
+                right: calc(4.545vw + 22px);
             }
         }
         body.stage-layout.half-playing #page-1 { opacity: 0 !important; transition: none !important; }
@@ -4911,7 +4951,21 @@
         // Set while a separate Stage page is open: the clock page then stays a big clock.
         let externalStageOpen = false;
         document.getElementById('app-container').prepend(halfStageFrame);
+        const halfStageSide = document.createElement('iframe');
+        halfStageSide.id = 'half-stage-side';
+        halfStageSide.title = 'Stage beside the dashboard';
+        halfStageFrame.after(halfStageSide);
         function syncHalfStageFrame() {
+            let style = '';
+            try {
+                style = JSON.parse(localStorage.getItem('dashboardSettings'))?.stageDisplayStyle;
+            } catch (error) {
+                console.warn('Could not read the Stage display setting; using one video player.', error);
+            }
+            const twin = layoutMode === 'half' && style === 'now-playing' && !isStagePreview && !externalStageOpen;
+            document.body.classList.toggle('twin-stage', twin);
+            if (!twin) halfStageSide.removeAttribute('src');
+            else if (!halfStageSide.hasAttribute('src')) halfStageSide.src = '/stage?stage-only=1';
             // The Stage loads this page inside itself, so those copies must not load another Stage (endless nesting).
             document.body.classList.toggle('layout-half', layoutMode === 'half' && !isStagePreview);
             const embedStage = !isStagePreview && !externalStageOpen;
@@ -4940,6 +4994,7 @@
             playing = playing && !externalStageOpen;
             const apply = () => {
                 halfStageHideTimer = null;
+                syncHalfStageFrame();
                 if (document.body.classList.contains('half-playing') === playing) return;
                 document.body.classList.toggle('half-playing', playing);
                 // Lets cards that measure themselves refit once the slide has finished.
@@ -10219,6 +10274,7 @@
             if (settings.layoutMode !== layoutMode) {
                 setLayoutMode(settings.layoutMode);
                 if (settings.layoutMode === 'half') goToPage(2);
+                syncHalfStageFrame();
             }
             applySettings();
             syncHomeAssistantFrame();
