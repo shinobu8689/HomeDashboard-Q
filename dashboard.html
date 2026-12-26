@@ -7949,26 +7949,36 @@
 
             // Touch swipe: dragging left moves to the next position (like the right arrow),
             // dragging right moves to the previous one. Vertical drags are left to the browser.
-            const SWIPE_MIN_PX = 30;
-            let swipeStart = null;
+            // Steps while the finger or mouse is still moving, so nothing depends on receiving the release.
+            const SWIPE_STEP_PX = 36;
+            let swipe = null;
             shelf.addEventListener('pointerdown', event => {
                 if (event.button !== 0) return;
                 swiped = false;
-                swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                // The card is natively draggable, and that drag cancels a touch swipe. Switch it off meanwhile.
+                const boardCard = shelf.closest('[draggable="true"]');
+                if (boardCard) boardCard.draggable = false;
+                swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, card: boardCard };
+                window.addEventListener('pointerup', endSwipe);
+                window.addEventListener('pointercancel', endSwipe);
             });
-            shelf.addEventListener('pointerup', event => {
-                if (!swipeStart || swipeStart.id !== event.pointerId) return;
-                const dx = event.clientX - swipeStart.x;
-                const dy = event.clientY - swipeStart.y;
-                swipeStart = null;
-                if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            shelf.addEventListener('pointermove', event => {
+                if (swipe?.id !== event.pointerId) return;
+                const dx = event.clientX - swipe.x;
+                if (Math.abs(dx) < SWIPE_STEP_PX || Math.abs(dx) < Math.abs(event.clientY - swipe.y)) return;
                 swiped = true;
-                setTimeout(() => { swiped = false; }, 400);
-                // Longer drags go further: about one album per 60px.
-                const steps = Math.max(1, Math.round(Math.abs(dx) / 60));
-                for (let i = 0; i < steps; i++) move(dx < 0 ? 1 : -1);
+                swipe.x = event.clientX;
+                swipe.y = event.clientY;
+                move(dx < 0 ? 1 : -1);
             });
-            shelf.addEventListener('pointercancel', () => { swipeStart = null; });
+            function endSwipe(event) {
+                if (swipe?.id !== event.pointerId) return;
+                if (swipe.card) swipe.card.draggable = true;
+                swipe = null;
+                if (swiped) setTimeout(() => { swiped = false; }, 400);
+                window.removeEventListener('pointerup', endSwipe);
+                window.removeEventListener('pointercancel', endSwipe);
+            }
             // A mouse drag here browses the albums, so it must not start dragging the card or a cover.
             shelf.addEventListener('mousedown', event => event.preventDefault());
 
