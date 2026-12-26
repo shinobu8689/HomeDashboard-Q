@@ -4912,6 +4912,7 @@
         let stageClockWeatherReceived = false;
         let stageClockWeatherSent = false;
         let stageChannel = null;
+        let stageWasShowing = false;
         let totalPages = 4;
         let isScrolling = false;
         // Page layout (Settings > General). Read early because the page structure depends on it.
@@ -5224,6 +5225,9 @@
             const stageShowing = !isStagePreview && currentPage === 1
                 && document.body.classList.contains('half-playing');
             document.body.classList.toggle('stage-showing', stageShowing);
+            // Not a "stage-" type: that prefix means a separately opened Stage page.
+            if (stageShowing && !stageWasShowing) stageChannel?.postMessage({ type: 'now-playing-shown' });
+            stageWasShowing = stageShowing;
             if (currentPage === 1 && !stageShowing) {
                 clockContainer.classList.remove('collapsed');
                 mainClock.classList.add('hidden');
@@ -10535,14 +10539,19 @@
                 };
             }
         }
+        let clockTimer = 0;
+        function setClockText(element, text) {
+            if (element && element.textContent !== text) element.textContent = text;
+        }
         function updateClock() {
             const { h, m, s } = getTimeParts(settings.timezone);
             const timeShort = `${h}:${m}`;
             const timeFull = `${h}:${m}:${s}`;
 
-            if (heroClock) heroClock.textContent = pagesMode ? timeShort : timeFull;
-            if (mainClock) mainClock.textContent = document.body.classList.contains('stage-showing') ? timeShort : timeFull;
-            if (miniClock) miniClock.textContent = timeShort;
+            // The Stage (music player) covers the big clock, so leave it alone while the Stage is showing.
+            if (!document.body.classList.contains('half-playing')) setClockText(heroClock, pagesMode ? timeShort : timeFull);
+            setClockText(mainClock, timeShort);
+            setClockText(miniClock, timeShort);
 
             const currentDateEl = document.getElementById('current-date');
             if (currentDateEl) {
@@ -10554,7 +10563,9 @@
                 }
             }
 
-            requestAnimationFrame(updateClock);
+            // One timer only, aimed at the next second; direct calls replace it instead of adding another loop.
+            clearTimeout(clockTimer);
+            clockTimer = setTimeout(updateClock, 1000 - Date.now() % 1000);
         }
         updateClock();
 
@@ -11621,9 +11632,14 @@
             .stage-list { width: 35vw; }
         }
         .stage-blinks { position: absolute; inset: 0; pointer-events: none; }
-        .stage-blinks div { position: absolute; background: var(--accent); opacity: 0; animation: stage-blink ease-in-out; }
+        .stage-blinks div { position: absolute; background: var(--accent); }
         .stage-blinks div.circle { border-radius: 50%; scale: .9; }
+        /* Performance mode smooth blinks; efficiency mode steps them on a timer and fades the giant titles out. */
+        .stage-blinks div.smooth { opacity: 0; animation: stage-blink ease-in-out; }
         @keyframes stage-blink { 50% { opacity: .1; } }
+        .stage-giant { transition: opacity 2s ease; }
+        .stage-efficiency .stage-giant { opacity: 0; }
+        .stage-titles-off .stage-giant { display: none; }
     </style>
     <script>
     if (document.body.classList.contains('stage-now-playing')) {
@@ -11642,7 +11658,14 @@
         // Ambient blinking: single squares or circles of the current pattern glow and fade.
         const blinks = make('stage-blinks');
         patterns[1].after(blinks);
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+        const BLINK_LEVELS = [.03, .07, .1, .1, .07, .03];
+        if (getComputedStyle(blinks).display !== 'none' && !matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+            // All blinks change together, once per tick, so the screen redraws under twice a second.
+            for (const old of blinks.querySelectorAll('[data-step]')) {
+                const step = Number(old.dataset.step) + 1;
+                if (step >= BLINK_LEVELS.length) old.remove();
+                else { old.dataset.step = step; old.style.opacity = BLINK_LEVELS[step]; }
+            }
             const kind = patterns[front].dataset.kind;
             const cell = (kind.startsWith('big') ? 9 : 3.4) * window.innerHeight / 100;
             const columns = Math.floor(stageCard.clientWidth / cell), rows = Math.ceil(stageCard.clientHeight / cell);
@@ -11651,10 +11674,36 @@
             blink.style.left = `${(first + Math.floor(Math.random() * (columns - first))) * cell}px`;
             blink.style.top = `${Math.floor(Math.random() * rows) * cell}px`;
             blink.style.width = blink.style.height = `${cell}px`;
-            blink.style.animationDuration = `${3 + Math.random() * 3}s`;
-            blink.addEventListener('animationend', () => blink.remove());
+            if (stageCard.classList.contains('stage-efficiency')) {
+                blink.dataset.step = 0;
+                blink.style.opacity = BLINK_LEVELS[0];
+            } else {
+                blink.classList.add('smooth');
+                blink.style.animationDuration = `${3 + Math.random() * 3}s`;
+                blink.addEventListener('animationend', () => blink.remove());
+            }
             blinks.append(blink);
         }, 600);
+
+        // Performance mode for 10 seconds after a new song or a scroll to the player, then efficiency mode.
+        const PERFORMANCE_MS = 10000;
+        let efficiencyTimer = 0, titlesOffTimer = 0;
+        function startPerformanceMode() {
+            clearTimeout(efficiencyTimer);
+            clearTimeout(titlesOffTimer);
+            stageCard.classList.remove('stage-titles-off');
+            void stageCard.offsetWidth; // lets the titles fade back in after being removed
+            stageCard.classList.remove('stage-efficiency');
+            efficiencyTimer = setTimeout(() => {
+                stageCard.classList.add('stage-efficiency');
+                // Once faded, remove the titles so they stop costing GPU time.
+                titlesOffTimer = setTimeout(() => stageCard.classList.add('stage-titles-off'), 2000);
+            }, PERFORMANCE_MS);
+        }
+        stageChannel?.addEventListener('message', event => {
+            if (event.data?.type === 'now-playing-shown') startPerformanceMode();
+        });
+        startPerformanceMode();
 
         // Pick a random pattern for a new song (it may stay the same) and cross-fade to it.
         function changePattern() {
@@ -11777,6 +11826,7 @@
             if (current.name && current.name !== patternSong) {
                 patternSong = current.name;
                 changePattern();
+                startPerformanceMode();
             }
             fillGiant(giantTop, albumName || current.name);
             fillGiant(giantBottom, albumName || current.name);
