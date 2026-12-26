@@ -71,7 +71,7 @@
         function reportAudioAvailability(available) {
             if (reportedAudioAvailability === available) return;
             reportedAudioAvailability = available;
-            channel?.postMessage({ type: 'stage-audio', available });
+            channel?.postMessage({ embedded: document.body.classList.contains('stage-only'), type: 'stage-audio', available });
         }
 
         function loadYouTubeIframeApi() {
@@ -87,7 +87,19 @@
             return apiPromise;
         }
 
+        let stageHideTimer = null;
         function setStageVisible(mode) {
+            // Inside Half & Half, keep the picture on screen while the dashboard slides the Stage away.
+            if (mode === 'idle' && document.body.classList.contains('stage-only')) {
+                stageHideTimer ??= setTimeout(() => showStageMode('idle'), 2200);
+                return;
+            }
+            clearTimeout(stageHideTimer);
+            stageHideTimer = null;
+            showStageMode(mode);
+        }
+
+        function showStageMode(mode) {
             if (mode === 'now-playing' && !widgetDashboard.hasAttribute('src')) {
                 widgetDashboard.src = '/?stage-preview=1&stage-now-playing=1';
             }
@@ -198,10 +210,10 @@
                 if (displayMode === 'youtube' && message.status === 'playing' && videoIdPattern.test(message.videoId || '')) ensurePlayer();
                 applyPlayback();
             });
-            channel.postMessage({ type: 'stage-ready' });
-            channel.postMessage({ type: 'stage-heartbeat' });
-            setInterval(() => channel.postMessage({ type: 'stage-heartbeat' }), 1000);
-            window.addEventListener('pagehide', () => channel.postMessage({ type: 'stage-offline' }));
+            channel.postMessage({ embedded: document.body.classList.contains('stage-only'), type: 'stage-ready' });
+            channel.postMessage({ embedded: document.body.classList.contains('stage-only'), type: 'stage-heartbeat' });
+            setInterval(() => channel.postMessage({ embedded: document.body.classList.contains('stage-only'), type: 'stage-heartbeat' }), 1000);
+            window.addEventListener('pagehide', () => channel.postMessage({ embedded: document.body.classList.contains('stage-only'), type: 'stage-offline' }));
         } else {
             console.error('Stage sync is unavailable because BroadcastChannel is not supported.');
         }

@@ -31,7 +31,3 @@ and Stage together. Landscape displays the dashboard on the left and Stage on th
 right; portrait displays the dashboard on top and Stage on the bottom. Half & Half
 retains the dashboard clock bar and edge margins, and keeps its 3x3 card layout
 separate from the other dashboard modes.
-
-
-todo:
-half and half messes up the audio source

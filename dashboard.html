@@ -427,142 +427,118 @@
             display: none !important;
         }
 
+        /* Half & Half: a 4 by 3 board of square cards. The dashboard has the whole screen until music
+           plays, then it shrinks to half and the Stage slides in beside it. The clock bar, "Q" and voice
+           and music waves use the same position as the other layouts. */
+        body.layout-half {
+            --dash-w: 100vw;
+            --dash-h: calc(var(--vh) * 100);
+            --half-gap: 14px;
+            --half-cols: 3;
+            --half-cell: min(
+                calc((var(--dash-w) * 0.82 - var(--half-gap) * (var(--half-cols) - 1)) / var(--half-cols)),
+                calc((var(--dash-h) * 0.76 - var(--half-gap) * 2) / 3));
+        }
+        body.layout-half.half-playing:not(.page-clock) { --dash-w: 50vw; }
+
         body.layout-half #app-container {
             position: fixed;
-            inset: 0 auto 0 0;
-            width: 50%;
-            height: 100%;
-            transform: none;
-            overflow: hidden;
+            top: 0;
+            left: 0;
+            width: var(--dash-w);
+            height: var(--dash-h);
+            transform: scale(1.1);
+            transform-origin: center;
+            overflow: visible;
             z-index: 2;
+            transition: width 0.6s ease, height 0.6s ease;
         }
-
+        /* Positions are relative to the scaled container, so these match the other layouts at any width. */
         body.layout-half #clock-container.collapsed {
-            right: calc(50vw + 4.55vw + 22px);
+            top: calc(var(--dash-h) * 0.0455 + 22px);
+            left: calc(var(--dash-w) * 0.0455 + 22px);
+            right: calc(var(--dash-w) * 0.0455 + 22px);
         }
-
-        body.layout-half #mini-placeholder,
         body.layout-half #speech-indicator,
-        body.layout-half #music-indicator {
-            left: 25%;
+        body.layout-half #music-indicator,
+        body.layout-half #clock-container.collapsed + #mini-placeholder { top: calc(var(--dash-h) * 0.0455 + 32px); }
+        body.layout-half #ha-tab { display: none !important; }
+        body.layout-half.half-playing:not(.page-clock) #nav-rail { right: calc(100vw - var(--dash-w) + 30px); }
+        body.layout-half #board-grid[data-layout="half"] {
+            grid-template-columns: repeat(var(--half-cols), var(--half-cell));
+            grid-template-rows: repeat(3, var(--half-cell));
+            gap: var(--half-gap);
+            width: calc(var(--half-cell) * var(--half-cols) + var(--half-gap) * (var(--half-cols) - 1));
+            height: calc(var(--half-cell) * 3 + var(--half-gap) * 2);
+            aspect-ratio: auto;
+            transition: all 0.6s ease;
         }
 
-        body.layout-half #ha-tab {
-            display: none !important;
+        @media (orientation: portrait) {
+            body.layout-half { --half-cols: 4; }
+            body.layout-half.half-playing:not(.page-clock) {
+                --dash-w: 100vw;
+                --dash-h: calc(var(--vh) * 50);
+            }
+            body.layout-half.half-playing:not(.page-clock) #nav-rail { top: calc(var(--dash-h) / 2); right: 30px; }
         }
 
-        body.layout-half #nav-rail {
-            right: calc(50% + 20px);
+        @media (prefers-reduced-motion: reduce) {
+            body.layout-half #app-container,
+            body.layout-half #board-grid[data-layout="half"],
+            body.layout-half #clock-container,
+            #half-stage-frame { transition: none !important; }
         }
 
-        body.layout-half #page-2 {
-            box-sizing: border-box;
-            padding: calc(var(--vh) * 4.55 + 58px) calc(4.55vw + 22px);
-        }
-
-        #half-stage-frame {
-            display: none;
-            position: fixed;
-            inset: 0 0 0 50%;
-            z-index: 3;
-            width: 50%;
-            height: 100%;
+        /* The Stage is the clock page's content while music plays. It sits inside the scaled container and
+           moves by exactly one page, with the same timing as the pages, so the two travel together. */
+        #half-stage-frame { display: none; }
+        body.stage-layout #half-stage-frame {
+            display: block;
+            position: absolute;
+            z-index: 0;
+            left: 4.545%;
+            top: 4.545%;
+            width: 90.91%;
+            height: 90.91%;
             border: 0;
             background: #000;
+            pointer-events: none;
+            visibility: hidden;
+            transform: translateY(calc(var(--vh) * -110));
+            transition: var(--transition);
         }
-
-        body.layout-half #half-stage-frame {
-            display: block;
-        }
-
-        body.layout-half #board-grid[data-layout="half"] {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            grid-template-rows: repeat(3, minmax(0, 1fr));
-            width: min(calc(40.9vw - 44px), calc(var(--vh) * 90.9 - 116px));
-            height: min(calc(40.9vw - 44px), calc(var(--vh) * 90.9 - 116px));
-            aspect-ratio: 1 / 1;
-            gap: clamp(4px, 1vw, 14px);
-        }
-
-        @media (orientation: portrait) {
-            body.layout-half #app-container {
-                inset: 0 0 auto;
-                width: 100%;
-                height: 50%;
-            }
-
-            body.layout-half #clock-container.collapsed {
-                right: calc(4.55vw + 22px);
-            }
-
-            body.layout-half #mini-placeholder,
-            body.layout-half #speech-indicator,
-            body.layout-half #music-indicator {
-                left: 50%;
-            }
-
-            body.layout-half #nav-rail {
-                top: calc(25% - 20px);
-                right: 20px;
-            }
-
-            body.layout-half #page-2 {
-                padding-bottom: calc(var(--vh) * 4.55 + 22px);
-            }
-
-            body.layout-half #board-grid[data-layout="half"] {
-                width: min(calc(90.9vw - 44px), calc(var(--vh) * 40.9 - 80px));
-                height: min(calc(90.9vw - 44px), calc(var(--vh) * 40.9 - 80px));
-            }
-
-            #half-stage-frame {
-                inset: 50% 0 0;
-                width: 100%;
-                height: 50%;
-            }
-        }
-
-        /* Half & Half balance: a larger grid, with the clock bar sitting on it and matching its width. */
-        body.layout-half {
-            --half-size: min(calc(50vw - 100px), calc(var(--vh) * 100 - 116px));
-            --half-edge: calc((var(--vh) * 100 - var(--half-size) - 76px) / 2);
+        body.stage-layout.half-playing.page-clock #half-stage-frame { visibility: visible; transform: none; }
+        /* Half & Half dashboard page: the Stage takes the other half, sliding in from the side. */
+        body.stage-layout.layout-half:not(.page-clock) #half-stage-frame { left: 100vw; transform: none; }
+        body.stage-layout.layout-half.half-playing:not(.page-clock) #half-stage-frame {
+            left: 47.73vw;
+            width: 45.45vw;
+            visibility: visible;
         }
         @media (orientation: portrait) {
-            body.layout-half {
-                --half-size: min(calc(100vw - 100px), calc(var(--vh) * 50 - 116px));
-                --half-edge: calc((var(--vh) * 50 - var(--half-size) - 76px) / 2);
+            body.stage-layout.layout-half:not(.page-clock) #half-stage-frame { left: 4.545%; top: calc(var(--vh) * 100); }
+            body.stage-layout.layout-half.half-playing:not(.page-clock) #half-stage-frame {
+                left: 4.545vw;
+                width: 90.91vw;
+                top: calc(var(--vh) * 47.73);
+                height: calc(var(--vh) * 45.45);
             }
         }
-        body.layout-half #clock-container.collapsed {
-            top: calc(var(--half-edge) + 28px);
-            left: calc((50vw - var(--half-size)) / 2);
-            right: calc(50vw + (50vw - var(--half-size)) / 2);
-        }
-        body.layout-half #mini-placeholder,
-        body.layout-half #speech-indicator,
-        body.layout-half #music-indicator { top: calc(var(--half-edge) + 40px) !important; }
-        /* The Q has a tail, so it needs to sit a little higher to look centred. */
-        body.layout-half #mini-placeholder { top: calc(var(--half-edge) + 35px) !important; }
-        body.layout-half #page-2 { padding: calc(var(--half-edge) + 76px) 0 var(--half-edge); }
-        body.layout-half #board-grid[data-layout="half"] { width: var(--half-size); height: var(--half-size); }
-        @media (orientation: portrait) {
-            body.layout-half #clock-container.collapsed {
-                left: calc((100vw - var(--half-size)) / 2);
-                right: calc((100vw - var(--half-size)) / 2);
-            }
-        }
+        body.stage-layout.half-playing #page-1 { opacity: 0 !important; transition: none !important; }
 
-        /* Horizontal Half & Half: the same margin on all four sides of the dashboard (cards grow a little taller). */
-        @media (orientation: landscape) {
-            body.layout-half { --half-margin: 56px; --half-edge: calc(var(--half-margin) - 28px); }
-            body.layout-half #clock-container.collapsed { left: var(--half-margin); right: calc(50vw + var(--half-margin)); }
-            body.layout-half #page-2 { padding: calc(var(--half-margin) + 48px) 0 var(--half-margin); }
-            body.layout-half #board-grid[data-layout="half"] {
-                width: calc(50vw - var(--half-margin) * 2);
-                height: calc(var(--vh) * 100 - var(--half-margin) * 2 - 48px);
-                aspect-ratio: auto;
-            }
-        }
+        /* Weather and time over the Stage: white blended as "difference" is black on white and white on black. */
+        body.stage-showing #clock-container { mix-blend-mode: difference; }
+        body.stage-showing #clock-container,
+        body.stage-showing #clock-container * { color: #fff !important; text-shadow: none !important; }
+        /* Emoji icons become plain white shapes, so they follow the same rule as the text. */
+        body.stage-showing #mini-weather-icon,
+        body.stage-showing #mini-rain-icon { filter: brightness(0) invert(1); }
+        body.stage-showing #mini-placeholder,
+        body.stage-showing #speech-indicator,
+        body.stage-showing #music-indicator { visibility: hidden !important; }
+
+        body.stage-clock-only #nav-rail { display: none !important; }
 
         body.stage-now-playing #viewport,
         body.stage-now-playing #clock-container {
@@ -4715,12 +4691,16 @@
                                     <label class="settings-label" for="setting-layout-mode">Dashboard mode</label>
                                     <select id="setting-layout-mode" class="settings-input">
                                         <option value="horizontal">1. Horizontal 6x3 layout</option>
-                                        <option value="panels">2. Single panel page layout</option>
-                                        <option value="vertical">3. Vertical 3x6 layout</option>
-                                        <option value="split">4. Vertical 3x3 grid + single panel page layout</option>
-                                        <option value="half">5. Half &amp; Half (dashboard + stage)</option>
+                                        <option value="vertical">2. Vertical 3x6 layout</option>
+                                        <option value="half">3. Half &amp; Half (dashboard + stage)</option>
                                     </select>
                                     <p class="text-xs text-[var(--text-muted)] mt-2" id="layout-mode-description"></p>
+                                    <label class="settings-label mt-3" for="setting-default-page">Default page</label>
+                                    <select id="setting-default-page" class="settings-input">
+                                        <option value="clock">Clock / Stage</option>
+                                        <option value="dashboard">Dashboard</option>
+                                    </select>
+                                    <p class="text-xs text-[var(--text-muted)] mt-2">Used the next time the dashboard opens.</p>
                                 </div>
 
                                 <div class="settings-group">
@@ -4898,19 +4878,19 @@
         //   panels      one square panel per page
         //   vertical    Glance board, 3 columns x 6 rows
         //   split       a fixed 3x3 grid on the top half of every page, one square panel per page on the bottom half
-        //   half        a 3x3 board beside the Stage, oriented by the display
-        const LAYOUT_MODES = ['horizontal', 'panels', 'vertical', 'split', 'half'];
+        //   half        a 3x3 board (4x3 on portrait screens), with the Stage sliding in while music plays, oriented by the display
+        const LAYOUT_MODES = ['horizontal', 'vertical', 'half'];
         const LAYOUT_DESCRIPTIONS = {
             horizontal: 'The Glance board as a 6 by 3 grid of cards, on one page.',
             panels: 'Replaces the Glance board with one square panel per page, followed by an add page. The clock bar and big clock pages stay as they are.',
             vertical: 'The Glance board as a 3 by 6 grid of cards, for a screen turned upright. It keeps its own cards, separate from the 6 by 3 board.',
             split: 'Every panel page has the same fixed 3 by 3 grid of cards on its top half, with the square panel on the bottom half. The 3 by 3 grid keeps its own cards; the panels are the same ones as in the single panel page layout.',
-            half: 'Shows its own 3 by 3 dashboard beside the Stage in equal halves, retaining the clock bar and edge margins. Its cards are saved separately from the other dashboard modes. Landscape displays the dashboard on the left; portrait displays it on top.'
+            half: 'Shows its own dashboard of square cards: 3 by 3 on a landscape screen, 4 by 3 on a portrait one. While music plays, the Stage slides in and takes half the screen. Its cards are saved separately from the other dashboard modes.'
         };
         function layoutModeFromSettings(saved) {
             if (saved && LAYOUT_MODES.includes(saved.layoutMode)) return saved.layoutMode;
             // Settings saved before the drop-down only had an on/off switch.
-            return saved && saved.pagesMode === true ? 'panels' : 'horizontal';
+            return 'horizontal';
         }
         let layoutMode = 'horizontal';
         try {
@@ -4918,21 +4898,62 @@
         } catch (error) {
             layoutMode = 'horizontal';
         }
-        if (layoutMode === 'half') currentPage = 2;
+        {
+            try {
+                if (JSON.parse(localStorage.getItem('dashboardSettings'))?.defaultPage === 'dashboard') currentPage = 2;
+            } catch (error) {
+                console.warn('Could not read the default page setting; opening the clock.', error);
+            }
+        }
         // True when the page list holds one page per panel (single panel page layout and the split layout).
         let pagesMode = layoutMode === 'panels' || layoutMode === 'split';
         const halfStageFrame = document.getElementById('half-stage-frame');
+        // Set while a separate Stage page is open: the clock page then stays a big clock.
+        let externalStageOpen = false;
+        document.getElementById('app-container').prepend(halfStageFrame);
         function syncHalfStageFrame() {
             // The Stage loads this page inside itself, so those copies must not load another Stage (endless nesting).
-            const showHalfStage = layoutMode === 'half' && !isStagePreview;
-            document.body.classList.toggle('layout-half', showHalfStage);
-            if (showHalfStage) {
+            document.body.classList.toggle('layout-half', layoutMode === 'half' && !isStagePreview);
+            const embedStage = !isStagePreview && !externalStageOpen;
+            document.body.classList.toggle('stage-layout', embedStage);
+            if (embedStage) {
                 if (!halfStageFrame.hasAttribute('src')) halfStageFrame.src = '/stage?stage-only=1';
             } else if (halfStageFrame.hasAttribute('src')) {
                 halfStageFrame.removeAttribute('src');
             }
         }
         syncHalfStageFrame();
+        let externalStageTimer = null;
+        function watchExternalStage(type) {
+            const open = type !== 'stage-offline';
+            clearTimeout(externalStageTimer);
+            // Background tabs can be slowed to one timer a minute, hence the long timeout.
+            if (open) externalStageTimer = setTimeout(() => watchExternalStage('stage-offline'), 65000);
+            if (open === externalStageOpen) return;
+            externalStageOpen = open;
+            syncHalfStageFrame();
+            if (open) setHalfStagePlaying(false);
+        }
+        // Opens the Stage half while music plays. Closing waits briefly, so a track change doesn't bounce it.
+        let halfStageHideTimer = null;
+        function setHalfStagePlaying(playing) {
+            playing = playing && !externalStageOpen;
+            const apply = () => {
+                halfStageHideTimer = null;
+                if (document.body.classList.contains('half-playing') === playing) return;
+                document.body.classList.toggle('half-playing', playing);
+                // Lets cards that measure themselves refit once the slide has finished.
+                setTimeout(() => window.dispatchEvent(new Event('resize')), 650);
+                applyPageChrome();
+                updateClock();
+            };
+            if (playing) {
+                clearTimeout(halfStageHideTimer);
+                apply();
+            } else if (!halfStageHideTimer) {
+                halfStageHideTimer = setTimeout(apply, 1500);
+            }
+        }
         const viewport = document.getElementById('viewport');
         const clockContainer = document.getElementById('clock-container');
         const heroClock = document.getElementById('hero-clock');
@@ -5120,17 +5141,34 @@
             renderPanelPages();
         }
 
+        // The Stage page shows this file behind its video. There it is only ever the big clock.
+        const stageClockOnly = new URLSearchParams(window.location.search).get('stage-preview') === '1'
+            && new URLSearchParams(window.location.search).get('stage-now-playing') !== '1';
+        document.body.classList.toggle('stage-clock-only', stageClockOnly);
+
+        // The horizontal layout has two pages (clock and dashboard), so it skips the clock bar only page.
+        function firstPage() {
+            return 1;
+        }
+
         function applyPageChrome() {
+            currentPage = stageClockOnly ? 1 : Math.max(currentPage, firstPage());
+            if (navItems[0]) navItems[0].style.display = firstPage() ? 'none' : '';
             // Percentages here are of the viewport element, which is exactly one page tall. Using vh drifts on phones, where the address bar changes the visible height.
             viewport.style.transform = `translateY(-${currentPage * 100}%)`;
             navItems.forEach((item, i) => item.classList.toggle('active', i === currentPage));
             navRail.classList.toggle('hidden', currentPage === 0);
             clockContainer.classList.toggle('bar-only', currentPage === 0);
+            document.body.classList.toggle('page-clock', currentPage === 1);
+            setTimeout(updateClock);
             // Panel pages layout: pages 2 and beyond keep the clock bar but hide the "Q" and the speech indicator.
             document.body.classList.toggle('no-top-bar', pagesMode && currentPage >= 2);
             // Split layout: the fixed 3x3 grid shows on the panel pages and the add page, not on the clock pages or Settings.
             document.body.classList.toggle('split-board-visible', layoutMode === 'split' && currentPage >= 2 && currentPage < totalPages - 1);
-            if (currentPage === 1) {
+            const stageShowing = !isStagePreview && currentPage === 1
+                && document.body.classList.contains('half-playing');
+            document.body.classList.toggle('stage-showing', stageShowing);
+            if (currentPage === 1 && !stageShowing) {
                 clockContainer.classList.remove('collapsed');
                 mainClock.classList.add('hidden');
                 miniClock.classList.add('hidden');
@@ -5150,7 +5188,7 @@
         initView();
 
         function goToPage(index) {
-            if (index < 0 || index >= totalPages) return;
+            if (index < firstPage() || index >= totalPages || (stageClockOnly && index !== 1)) return;
             currentPage = index;
             applyPageChrome();
         }
@@ -5193,7 +5231,7 @@
             }
             if (!isEditableTarget && (e.key === '.' || e.code === 'NumpadDecimal')) {
                 e.preventDefault();
-                goToPage(0);
+                goToPage(2);
                 return;
             }
             if (isDotOnlyPage(currentPage)) return;
@@ -5234,11 +5272,16 @@
         });
 
         // The board's size and where it is saved depend on the layout. applyBoardGeometry() sets these.
+        const halfPortrait = window.matchMedia('(orientation: portrait)');
+        // The Half & Half board changes shape with the screen, so rebuild the page when it is rotated.
+        halfPortrait.addEventListener('change', () => { if (layoutMode === 'half') window.location.reload(); });
         const BOARD_LAYOUTS = {
             horizontal: { columns: 6, rows: 3, storageKey: 'dashboardBoard', label: '6 by 3 info card grid' },
             vertical: { columns: 3, rows: 6, storageKey: 'dashboardBoardVertical', label: '3 by 6 info card grid' },
             split: { columns: 3, rows: 3, storageKey: 'dashboardBoardTop', label: '3 by 3 info card grid' },
-            half: { columns: 3, rows: 3, storageKey: 'dashboardBoardHalf', label: '3 by 3 info card grid' }
+            half: halfPortrait.matches
+                ? { columns: 4, rows: 3, storageKey: 'dashboardBoardHalfPortrait', label: '4 by 3 info card grid' }
+                : { columns: 3, rows: 3, storageKey: 'dashboardBoardHalf', label: '3 by 3 info card grid' }
         };
         let BOARD_COLUMNS = 6;
         let BOARD_ROWS = 3;
@@ -5776,6 +5819,7 @@
             const player = bgMusic.player;
             const currentVideoId = player?.getVideoData?.()?.video_id || bgMusic.videoId;
             const position = Number.isFinite(positionOverride) ? positionOverride : player?.getCurrentTime?.() || 0;
+            setHalfStagePlaying(playing && /^[\w-]{11}$/.test(currentVideoId || ''));
             stageChannel.postMessage({
                 type: 'playback',
                 videoId: currentVideoId,
@@ -5870,6 +5914,8 @@
                     publishStageNowPlayingArtwork();
                     return;
                 }
+                // Messages from a Stage page opened separately, not the copy embedded here.
+                if (!isStagePreview && message?.type?.startsWith('stage-') && !message.embedded) watchExternalStage(message.type);
                 if (message?.type === 'stage-ready') {
                     stageLastSeenAt = Date.now();
                     stageAudioAvailable = false;
@@ -8350,7 +8396,8 @@
             try {
                 let serialized = localStorage.getItem(BOARD_STORAGE_KEY);
                 if (!serialized && layoutMode === 'half') {
-                    const previousThreeByThree = localStorage.getItem(BOARD_LAYOUTS.split.storageKey);
+                    const previousThreeByThree = (halfPortrait.matches && localStorage.getItem('dashboardBoardHalf'))
+                        || localStorage.getItem(BOARD_LAYOUTS.split.storageKey);
                     if (previousThreeByThree) {
                         const previousLayout = JSON.parse(previousThreeByThree);
                         if (previousLayout?.version === 1 && Array.isArray(previousLayout.cards)) {
@@ -9564,6 +9611,7 @@
         setInterval(tickNowPlaying, 500);
 
         const DEFAULT_SETTINGS = {
+            defaultPage: 'clock',
             timezone: 'Australia/Melbourne',
             city: 'Melbourne',
             lat: -37.8136,
@@ -9651,6 +9699,7 @@
 
         function populateSettingsForm() {
             document.getElementById('setting-layout-mode').value = settings.layoutMode;
+            document.getElementById('setting-default-page').value = settings.defaultPage === 'dashboard' ? 'dashboard' : 'clock';
             document.getElementById('setting-stage-display').value = settings.stageDisplayStyle;
             document.getElementById('layout-mode-description').textContent = `${LAYOUT_DESCRIPTIONS[settings.layoutMode]} Applies when you press Save.`;
             document.getElementById('setting-tz').value = settings.timezone;
@@ -9965,7 +10014,8 @@
                     BOARD_LAYOUTS.horizontal.storageKey,
                     BOARD_LAYOUTS.vertical.storageKey,
                     BOARD_LAYOUTS.split.storageKey,
-                    BOARD_LAYOUTS.half.storageKey,
+                    'dashboardBoardHalf',
+                    'dashboardBoardHalfPortrait',
                     PANELS_STORAGE_KEY
                 ];
                 const dashboardSetup = {};
@@ -10017,7 +10067,8 @@
             BOARD_LAYOUTS.horizontal.storageKey,
             BOARD_LAYOUTS.vertical.storageKey,
             BOARD_LAYOUTS.split.storageKey,
-            BOARD_LAYOUTS.half.storageKey,
+            'dashboardBoardHalf',
+            'dashboardBoardHalfPortrait',
             PANELS_STORAGE_KEY
         ];
         const setupImportButton = document.getElementById('settings-import-btn');
@@ -10159,6 +10210,7 @@
                 announcementRssUrl,
                 haUrl,
                 haIdleSeconds,
+                defaultPage: document.getElementById('setting-default-page').value,
                 layoutMode: LAYOUT_MODES.includes(document.getElementById('setting-layout-mode').value)
                     ? document.getElementById('setting-layout-mode').value
                     : DEFAULT_SETTINGS.layoutMode
@@ -10395,7 +10447,7 @@
             const timeFull = `${h}:${m}:${s}`;
 
             if (heroClock) heroClock.textContent = pagesMode ? timeShort : timeFull;
-            if (mainClock) mainClock.textContent = timeFull;
+            if (mainClock) mainClock.textContent = document.body.classList.contains('stage-showing') ? timeShort : timeFull;
             if (miniClock) miniClock.textContent = timeShort;
 
             const currentDateEl = document.getElementById('current-date');
