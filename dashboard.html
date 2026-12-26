@@ -5756,6 +5756,15 @@
         // GET  /media-thumbnail -> cover art image
         // POST /media-control   -> { action: 'play_pause' | 'next' | 'previous' | 'seek', position }
         const NOW_PLAYING_POLL_MS = 2000;
+        // One copy asks for /media-session and shares the answer. Copies inside the Stage only ask for
+        // themselves if nothing has been shared for a while (no main dashboard open).
+        const mediaChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('weatherboard-media');
+        let lastSharedMediaAt = 0;
+        mediaChannel?.addEventListener('message', event => {
+            if (!isStagePreview) return;
+            lastSharedMediaAt = Date.now();
+            updateNowPlaying(event.data.data, event.data.error);
+        });
         const NOW_PLAYING_ICONS = {
             previous: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
             next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
@@ -6784,6 +6793,7 @@
 
         async function fetchNowPlaying() {
             if (isNowPlayingLoading || (!bgMusic?.player && !nowPlayingCards().length)) return;
+            if (isStagePreview && Date.now() - lastSharedMediaAt < NOW_PLAYING_POLL_MS * 2.5) return;
             isNowPlayingLoading = true;
             try {
                 const response = await fetch(new URL('/media-session', getNowPlayingEndpoint()));
@@ -6792,10 +6802,13 @@
                     try { detail = (await response.json()).detail || ''; } catch (parseError) { /* body was not JSON */ }
                     throw new Error(detail || `Media session API returned HTTP ${response.status}`);
                 }
-                updateNowPlaying(await response.json());
+                const data = await response.json();
+                updateNowPlaying(data);
+                mediaChannel?.postMessage({ data });
             } catch (error) {
                 if (error.message !== nowPlayingError) console.error('Could not load the media session:', error);
                 updateNowPlaying(null, error.message);
+                mediaChannel?.postMessage({ data: null, error: error.message });
             } finally {
                 isNowPlayingLoading = false;
             }
