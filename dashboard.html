@@ -1902,6 +1902,7 @@
         }
 
         .board-album-shelf {
+            touch-action: none;   /* keeps touch drags for the shelf instead of the browser */
             --spine: 30px;
             --gap: 6px;
             --cover: 100px;
@@ -6658,6 +6659,16 @@
             }
         }
 
+        // Split "Title（feat. X）" into the title and the bracketed notes.
+        function splitTitle(text) {
+            const notes = [];
+            const name = String(text || '').replace(/[(（\[【]([^()（）\[\]【】]*)[)）\]】]/g, (all, inner) => {
+                notes.push(inner.trim());
+                return ' ';
+            }).replace(/\s+/g, ' ').trim();
+            return name ? { name, note: notes.filter(Boolean).join(' / ') } : { name: String(text || ''), note: '' };
+        }
+
         function updateNowPlayingTitle(element, text) {
             let titleTrack = element.querySelector('.now-playing-title-track');
             let titlePrimary = titleTrack?.querySelector('.now-playing-title-primary');
@@ -6740,7 +6751,7 @@
                 panel.dataset.state = error ? 'error' : active ? (playing ? 'playing' : 'paused') : 'idle';
                 const titleElement = panel.querySelector('.board-np-title');
                 const titleText = active
-                    ? (data.title || 'Unknown title')
+                    ? splitTitle(data.title || 'Unknown title').name
                     : error ? 'Media unavailable' : '';
                 updateNowPlayingTitle(titleElement, titleText);
                 panel.querySelector('.board-np-artist').textContent = active
@@ -7941,7 +7952,7 @@
             const SWIPE_MIN_PX = 30;
             let swipeStart = null;
             shelf.addEventListener('pointerdown', event => {
-                if (event.pointerType === 'mouse') return;
+                if (event.button !== 0) return;
                 swiped = false;
                 swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
             });
@@ -7953,9 +7964,13 @@
                 if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
                 swiped = true;
                 setTimeout(() => { swiped = false; }, 400);
-                move(dx < 0 ? 1 : -1);
+                // Longer drags go further: about one album per 60px.
+                const steps = Math.max(1, Math.round(Math.abs(dx) / 60));
+                for (let i = 0; i < steps; i++) move(dx < 0 ? 1 : -1);
             });
             shelf.addEventListener('pointercancel', () => { swipeStart = null; });
+            // A mouse drag here browses the albums, so it must not start dragging the card or a cover.
+            shelf.addEventListener('mousedown', event => event.preventDefault());
 
             prevButton.addEventListener('click', () => move(-1));
             nextButton.addEventListener('click', () => move(1));
@@ -11650,15 +11665,6 @@
         window.addEventListener('resize', () => { drawn = ''; });
         let drawn = '', paletteUrl = '';
 
-        // Split "Title（feat. X）" into the title and the bracketed notes.
-        function splitTitle(text) {
-            const notes = [];
-            const name = String(text || '').replace(/[(（\[【]([^()（）\[\]【】]*)[)）\]】]/g, (all, inner) => {
-                notes.push(inner.trim());
-                return ' ';
-            }).replace(/\s+/g, ' ').trim();
-            return name ? { name, note: notes.filter(Boolean).join(' / ') } : { name: String(text || ''), note: '' };
-        }
 
         // Background = the cover's most common colour, accent = its most vivid one.
         function applyPalette(key, urls) {

@@ -7,5 +7,13 @@ sounddevice
 soundfile
 requests
 winsdk
-winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation winrt-Windows.Foundation.Collections
 ytmusicapi
+winrt-runtime
+winrt-Windows.Media.Control
+winrt-Windows.Storage.Streams
+winrt-Windows.Foundation
+winrt-Windows.Foundation.Collections
+uvicorn
+fastapi
+httpx
+psutil
