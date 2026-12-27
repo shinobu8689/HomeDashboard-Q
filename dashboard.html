@@ -7719,6 +7719,53 @@
             };
             attachShelfWheel(shelf);
 
+            // Swipe (touch, pen or mouse drag): left steps forward through the albums and songs, right steps back.
+            // It keeps stepping while the finger moves, one step per SWIPE_STEP_PX.
+            const SWIPE_STEP_PX = 36;
+            let swipe = null;
+            let swiped = false;   // stops the tap that ends a swipe from opening or playing anything
+            function moveSwipe(event) {
+                if (swipe?.id !== event.pointerId) return;
+                const dx = event.clientX - swipe.x;
+                // Until a swipe has started, a mostly vertical drag is left alone (it changes page).
+                if (!swiped && (Math.abs(dx) < SWIPE_STEP_PX || Math.abs(dx) < Math.abs(event.clientY - swipe.y))) return;
+                const steps = Math.trunc(dx / SWIPE_STEP_PX);
+                if (!steps) return;
+                swiped = true;
+                swipe.x += steps * SWIPE_STEP_PX;
+                for (let i = 0; i < Math.abs(steps); i++) moveShelf(steps < 0 ? 1 : -1);
+            }
+            function endSwipe(event) {
+                if (swipe?.id !== event.pointerId) return;
+                if (swipe.card) swipe.card.draggable = true;
+                swipe = null;
+                if (swiped) setTimeout(() => { swiped = false; }, 400);
+                window.removeEventListener('pointermove', moveSwipe);
+                window.removeEventListener('pointerup', endSwipe);
+                window.removeEventListener('pointercancel', endSwipe);
+            }
+            shelf.addEventListener('pointerdown', event => {
+                if (event.button !== 0 || swipe) return;
+                swiped = false;
+                // The card is natively draggable, and that drag cancels a touch swipe. Switch it off meanwhile.
+                const boardCard = shelf.closest('[draggable="true"]');
+                if (boardCard) boardCard.draggable = false;
+                swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, card: boardCard };
+                window.addEventListener('pointermove', moveSwipe);
+                window.addEventListener('pointerup', endSwipe);
+                window.addEventListener('pointercancel', endSwipe);
+            });
+            shelf.addEventListener('click', event => {
+                if (!swiped || event.detail === 0) return;   // keyboard clicks always go through
+                swiped = false;
+                event.preventDefault();
+                event.stopPropagation();
+            }, true);
+            // A sideways swipe that drifts up or down must not also change the dashboard page.
+            shelf.addEventListener('touchend', event => { if (swiped) event.stopPropagation(); }, { passive: true });
+            // A mouse drag here browses the albums, so it must not start dragging the card or a cover.
+            shelf.addEventListener('mousedown', event => event.preventDefault());
+
             new ResizeObserver(update).observe(shelf);
             update();
         }
