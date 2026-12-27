@@ -4745,6 +4745,15 @@
                                 </div>
 
                                 <div class="settings-group">
+                                    <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Performance</p>
+                                    <label class="flex items-center gap-2 text-sm text-[var(--text-muted)]" for="setting-blur">
+                                        <input id="setting-blur" type="checkbox" checked>
+                                        Frosted-glass blur
+                                    </label>
+                                    <p class="text-xs text-[var(--text-muted)] mt-2">Turn off to lower CPU use on slower computers. Applies straight away, on this device only.</p>
+                                </div>
+
+                                <div class="settings-group">
                                     <p class="text-xs uppercase tracking-[0.15em] text-[var(--text-muted)] mb-3">Dashboard setup</p>
                                     <p class="text-xs text-[var(--text-muted)] mb-3">Back up or restore your settings, panel and widget layouts, and saved card options with a JSON file.</p>
                                     <div class="flex flex-wrap gap-2">
@@ -11905,6 +11914,31 @@
             });
         }, 500);
     }
+    </script>
+    <style>
+        body.no-blur *, body.no-blur *::before, body.no-blur *::after {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+        }
+    </style>
+    <script>
+        (() => {
+            const KEY = 'dashboardBlur';
+            const box = document.getElementById('setting-blur');
+            const apply = () => {
+                let off = false;
+                try { off = localStorage.getItem(KEY) === 'off'; } catch (error) { /* storage blocked: keep blur on */ }
+                document.body.classList.toggle('no-blur', off);
+                if (box) box.checked = !off;
+            };
+            box?.addEventListener('change', () => {
+                try { localStorage.setItem(KEY, box.checked ? 'on' : 'off'); } catch (error) { /* lasts until reload */ }
+                document.body.classList.toggle('no-blur', !box.checked);
+            });
+            // The Stage copies of this page follow the same switch.
+            window.addEventListener('storage', event => { if (event.key === KEY) apply(); });
+            apply();
+        })();
     </script>
 </body>
 </html>
